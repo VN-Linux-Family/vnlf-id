@@ -21,11 +21,13 @@ export async function mayMail(env: Env, userId: string, purpose: string): Promis
   return limit(env, `mail:${userId}:${purpose}`, 1, MAIL_GAP)
 }
 
-export async function sendVerifyLink(c: C, locale: Locale, user: User): Promise<void> {
-  if (!(await mayMail(c.env, user.id, 'verify'))) return
+// True when the email went (false: one went in the last 5 minutes).
+export async function sendVerifyLink(c: C, locale: Locale, user: User): Promise<boolean> {
+  if (!(await mayMail(c.env, user.id, 'verify'))) return false
   const token = await issueEmailToken(c.env.DB, user.id, 'verify')
   const link = `${c.env.ISSUER}/verify?token=${token}&lang=${locale}`
   await sendEmail(c.env, buildMail('verify', locale, user.email, { name: user.display_name, link }), 'verify')
+  return true
 }
 
 function registerForm(c: C, locale: Locale, opts: { returnTo: string; email?: string; name?: string; error?: string; status?: number }) {
