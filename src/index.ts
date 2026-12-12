@@ -9,6 +9,7 @@ import { verify } from './pages/verify'
 import { upstream } from './upstream/oauth'
 import { authorize } from './oidc/authorize'
 import { discovery } from './oidc/discovery'
+import { revoke } from './oidc/revoke'
 import { token } from './oidc/token'
 import { userinfo } from './oidc/userinfo'
 
@@ -30,6 +31,7 @@ app.route('/', discovery)
 app.route('/', authorize)
 app.route('/', token)
 app.route('/', userinfo)
+app.route('/', revoke)
 
 export default {
   fetch: app.fetch,

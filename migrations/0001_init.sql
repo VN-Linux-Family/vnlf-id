@@ -70,6 +70,7 @@ CREATE TABLE refresh_tokens (
   client_id TEXT NOT NULL,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   scope TEXT NOT NULL,
+  auth_time INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
   rotated_at INTEGER,
   revoked INTEGER NOT NULL DEFAULT 0,

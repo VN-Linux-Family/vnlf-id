@@ -1,4 +1,5 @@
 import { type Context, Hono } from 'hono'
+import { findClient } from '../clients'
 import type { Env } from '../env'
 import { checkCsrf, csrfToken } from '../lib/csrf'
 import { type Locale, pickLocale, t } from '../lib/i18n'
@@ -69,6 +70,15 @@ account.post('/account/unlink', async (c) => {
 
 account.get('/logout', async (c) => {
   await endSession(c)
+  // OIDC RP-initiated logout: back to the client only at a URI registered for it.
+  const client = findClient(c.env, c.req.query('client_id'))
+  const back = c.req.query('post_logout_redirect_uri')
+  if (client && back && client.postLogout.includes(back)) {
+    const url = new URL(back)
+    const state = c.req.query('state')
+    if (state) url.searchParams.set('state', state)
+    return c.redirect(url.toString(), 302)
+  }
   const locale = pickLocale(c, c.req.query('lang'))
   return page(c, {
     locale,

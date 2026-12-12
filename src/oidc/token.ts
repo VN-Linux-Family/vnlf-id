@@ -4,7 +4,8 @@ import type { Env } from '../env'
 import { base64url, safeEqual } from '../lib/crypto'
 import { useCode } from '../store/codes'
 import { findById } from '../store/users'
-import { issueTokens } from './tokens'
+import { issueRefresh, rotateRefresh } from '../store/refresh'
+import { hasScope, issueTokens } from './tokens'
 
 type C = Context<{ Bindings: Env }>
 
@@ -54,9 +55,23 @@ export const grants: Record<string, GrantHandler> = {
     const user = await findById(c.env.DB, row.user_id)
     if (!user || user.status !== 'active') return oauthError(c, 'invalid_grant')
     const tokens = await issueTokens(c.env, { user, clientId: client.id, scope: row.scope, nonce: row.nonce, authTime: row.auth_time })
+    const refresh_token = hasScope(row.scope, 'offline_access')
+      ? await issueRefresh(c.env.DB, { client_id: client.id, user_id: user.id, scope: row.scope, auth_time: row.auth_time })
+      : undefined
     c.header('Cache-Control', 'no-store')
     c.header('Pragma', 'no-cache')
-    return c.json(tokens)
+    return c.json({ ...tokens, ...(refresh_token ? { refresh_token } : {}) })
+  },
+
+  async refresh_token(c, client, form) {
+    const rotated = await rotateRefresh(c.env.DB, form.refresh_token ?? '', client.id)
+    if (typeof rotated === 'string') return oauthError(c, 'invalid_grant')
+    const user = await findById(c.env.DB, rotated.user_id)
+    if (!user || user.status !== 'active') return oauthError(c, 'invalid_grant')
+    const tokens = await issueTokens(c.env, { user, clientId: client.id, scope: rotated.scope, authTime: rotated.auth_time })
+    c.header('Cache-Control', 'no-store')
+    c.header('Pragma', 'no-cache')
+    return c.json({ ...tokens, refresh_token: rotated.token })
   },
 }
 
