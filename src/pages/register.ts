@@ -10,7 +10,7 @@ import { startSession } from '../store/sessions'
 import { EmailTaken, type User, createUser } from '../store/users'
 import { emailLooksRight, passwordProblem } from './forms'
 import { hidden, html, notice, page } from './layout'
-import { field, safeReturnTo } from './login'
+import { field, safeReturnTo, leadFor } from './login'
 
 type C = Context<{ Bindings: Env }>
 
@@ -34,7 +34,7 @@ function registerForm(c: C, locale: Locale, opts: { returnTo: string; email?: st
     status: opts.status,
     title: t(locale, 'register.title'),
     body: html`<h1>${t(locale, 'register.title')}</h1>
-<p class="lead">${t(locale, 'register.lead')}</p>
+<p class="lead">${leadFor(c, locale, opts.returnTo, 'register')}</p>
 ${opts.error ? notice('error', opts.error) : ''}
 <form method="post" action="/register">
 ${hidden('csrf', csrfToken(c))}${hidden('return_to', opts.returnTo)}${hidden('lang', locale)}

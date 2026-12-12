@@ -1,3 +1,4 @@
+import { appNameFor } from '../clients'
 import { type Context, Hono } from 'hono'
 import type { Env } from '../env'
 import { hashPassword, ipHash, sha256Hex, verifyPbkdf2 } from '../lib/crypto'
@@ -73,6 +74,12 @@ function alternatives(c: C, locale: Locale, rt: string) {
   )}</div>`
 }
 
+// The lead line: names the app when the sign-in continues to one.
+export function leadFor(c: C, locale: Locale, returnTo: string, form: 'login' | 'register'): string {
+  const app = appNameFor(c.env, returnTo, locale)
+  return app ? t(locale, `${form}.lead_for`, { app }) : t(locale, `${form}.lead`)
+}
+
 export function loginForm(c: C, locale: Locale, opts: { returnTo: string; identifier?: string; error?: string; info?: string; status?: number }) {
   const token = csrfToken(c)
   const rt = encodeURIComponent(opts.returnTo)
@@ -81,7 +88,7 @@ export function loginForm(c: C, locale: Locale, opts: { returnTo: string; identi
     status: opts.status,
     title: t(locale, 'login.title'),
     body: html`<h1>${t(locale, 'login.title')}</h1>
-<p class="lead">${t(locale, 'login.lead')}</p>
+<p class="lead">${leadFor(c, locale, opts.returnTo, 'login')}</p>
 ${opts.error ? notice('error', opts.error) : ''}${opts.info ? notice('ok', opts.info) : ''}
 <form method="post" action="/login">
 ${hidden('csrf', token)}${hidden('return_to', opts.returnTo)}${hidden('lang', locale)}

@@ -131,6 +131,14 @@ Pages:
 - `/confirm-email`: the step for `needs_email_check`.
 - `/account`: name, linked Google/Discord, send the confirmation link again, sign out everywhere (every
   browser session and every app's refresh token).
+  - Change the display name (same rule as registration: 1-64 characters).
+  - Change the password: needs the current one (10 checks per 15 minutes per account); every other
+    session and refresh token ends. An account without a password gets the reset link instead.
+  - Delete the account: the email typed again, plus the password if it has one. The row goes and every
+    table follows it (ON DELETE CASCADE). The apps row keeps its old `vnlf_sub`; joining it to a new
+    account later is done by hand.
+- `/login` and `/register` name the app when `return_to` is an `/authorize` request of a known client
+  ("Đăng nhập để tiếp tục vào trang ứng dụng VNLF.").
 
 ## 5. Security requirements
 
