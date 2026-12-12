@@ -173,6 +173,8 @@ describe('pages and clients', () => {
     const formAction = csp.split(';').find((d) => d.trim().startsWith('form-action'))!
     expect(formAction).toContain("'self'")
     expect(formAction).toContain('https://apps-api.vietnamlinuxfamily.net')
+    // The client's callback sends the person on to its site: the last hop of the form's redirects.
+    expect(formAction).toContain('https://apps.vietnamlinuxfamily.net')
     expect(formAction).toContain('https://vietnamlinuxfamily.net')
     expect(formAction).toContain('http://127.0.0.1:*')
   })

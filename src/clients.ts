@@ -108,6 +108,9 @@ export function formActionSources(env: Pick<Env, 'DEV_CLIENTS'>): string[] {
   const origins = new Set<string>()
   for (const c of clients(env)) {
     for (const r of c.redirects) origins.add(new URL(r).origin)
+    // A confidential client's callback sends the person on to its own site (the post-logout origin), and
+    // browsers check every hop of a form's redirects against form-action.
+    for (const r of c.postLogout) origins.add(new URL(r).origin)
     if (c.loopback) origins.add('http://127.0.0.1:*')
     if (c.localhost) origins.add('http://localhost:*')
   }
