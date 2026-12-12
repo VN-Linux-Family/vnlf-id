@@ -173,6 +173,18 @@ describe('provider hint on authorize', () => {
     expect(next.searchParams.get('lang')).toBe('en')
   })
 
+  it('signed out, screen=register opens account creation and comes back to authorize', async () => {
+    const { challenge } = await pkce()
+    const res = await new Browser().get(authorizePath({ client_id: APP_CENTER, redirect_uri: LOOPBACK, code_challenge: challenge, screen: 'register', lang: 'vi' }))
+    expect(res.status).toBe(302)
+    const next = new URL(res.headers.get('location')!, 'https://id.test')
+    expect(next.pathname).toBe('/register')
+    expect(next.searchParams.get('lang')).toBe('vi')
+    const back = next.searchParams.get('return_to')!
+    expect(back.startsWith('/authorize?')).toBe(true)
+    expect(new URLSearchParams(back.split('?')[1]).get('screen')).toBeNull()
+  })
+
   it('an unknown provider is the usual sign-in page', async () => {
     const { challenge } = await pkce()
     const res = await new Browser().get(authorizePath({ client_id: APP_CENTER, redirect_uri: LOOPBACK, code_challenge: challenge, provider: 'myspace' }))
