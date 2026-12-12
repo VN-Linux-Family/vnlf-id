@@ -6,6 +6,7 @@ import { checkLegacyPassword, moveLegacyPassword, vnlfLegacyId } from '../legacy
 import { type Locale, pickLocale, t } from '../lib/i18n'
 import { bump, clientIp, isLimited } from '../lib/limits'
 import { startSession } from '../store/sessions'
+import { providers } from '../upstream/oauth'
 import { askEmailCheck } from './confirmEmail'
 import { type Credential, type User, credentialsOf, findByLogin, normalize } from '../store/users'
 import { hidden, html, notice, page } from './layout'
@@ -64,6 +65,14 @@ export async function checkPassword(env: Env, identifier: string, password: stri
   return { ok: false, reason: 'wrong' }
 }
 
+function alternatives(c: C, locale: Locale, rt: string) {
+  const ready = providers(c.env).filter((p) => p.configured)
+  if (!ready.length) return ''
+  return html`<div class="alt">${ready.map(
+    (p) => html`<a class="button plain" href="/login/${p.key}?return_to=${rt}&amp;lang=${locale}">${t(locale, 'up.with', { provider: p.label })}</a>`,
+  )}</div>`
+}
+
 export function loginForm(c: C, locale: Locale, opts: { returnTo: string; identifier?: string; error?: string; info?: string; status?: number }) {
   const token = csrfToken(c)
   const rt = encodeURIComponent(opts.returnTo)
@@ -82,6 +91,7 @@ ${hidden('csrf', token)}${hidden('return_to', opts.returnTo)}${hidden('lang', lo
 <input type="password" id="password" name="password" autocomplete="current-password" required>
 <button type="submit">${t(locale, 'login.submit')}</button>
 </form>
+${alternatives(c, locale, rt)}
 <p class="links"><a href="/forgot?lang=${locale}">${t(locale, 'login.forgot')}</a><a href="/register?return_to=${rt}&amp;lang=${locale}">${t(locale, 'login.register')}</a></p>`,
   })
 }

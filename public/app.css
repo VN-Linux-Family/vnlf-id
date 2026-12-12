@@ -39,3 +39,5 @@ dl { margin: 0; }
 dt { color: var(--muted); font-size: .9rem; margin-top: .8rem; }
 dd { margin: .1rem 0 0; }
 footer { margin-top: 1.5rem; color: var(--muted); font-size: .85rem; text-align: center; }
+form.inline { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+button.small { width: auto; margin: 0; padding: .2rem .6rem; font-size: .9rem; }

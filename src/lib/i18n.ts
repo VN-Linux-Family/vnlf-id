@@ -63,6 +63,16 @@ const STRINGS = {
   'confirm.done': ['Đã xác nhận. Đăng nhập lại để tiếp tục.', 'Confirmed. Sign in again to go on.'],
   'confirm.continue': ['Đăng nhập lại', 'Sign in again'],
   'confirm.wrong_browser': ['Mở liên kết này trên đúng trình duyệt bạn vừa đăng nhập. Nếu không phải bạn vừa đăng nhập, cứ bỏ qua và đặt lại mật khẩu.', 'Open this link in the same browser you just signed in with. If it was not you, ignore it and reset your password.'],
+  'up.with': ['Đăng nhập bằng {provider}', 'Sign in with {provider}'],
+  'up.failed': ['Đăng nhập bằng {provider} chưa được. Thử lại, hoặc đăng nhập bằng mật khẩu.', 'Signing in with {provider} did not work. Try again, or sign in with your password.'],
+  'up.taken': ['Tài khoản {provider} này đã nối với một tài khoản VNLF khác.', 'This {provider} account is already linked to another VNLF account.'],
+  'up.signin_first': ['Email {email} đã có tài khoản VNLF. Đăng nhập bằng mật khẩu trước, rồi nối {provider} trong trang tài khoản. Quên mật khẩu thì đặt lại qua email.', 'The email {email} already has a VNLF account. Sign in with your password first, then link {provider} on your account page. Forgot the password? Reset it by email.'],
+  'up.no_email': ['{provider} chưa xác nhận email của bạn, nên chưa tạo được tài khoản. Xác nhận email bên {provider}, hoặc tạo tài khoản bằng email.', '{provider} has not confirmed your email, so no account can be made. Confirm it at {provider}, or create an account with your email.'],
+  'account.ways': ['Cách đăng nhập', 'Ways to sign in'],
+  'account.password': ['Mật khẩu', 'Password'],
+  'account.link': ['Nối {provider}', 'Link {provider}'],
+  'account.unlink': ['Bỏ nối', 'Unlink'],
+  'account.last_way': ['Đây là cách đăng nhập duy nhất còn lại, nên chưa bỏ nối được. Đặt mật khẩu trước (Quên mật khẩu).', 'This is your only way to sign in, so it cannot be unlinked. Set a password first (Forgot your password).'],
 } as const satisfies Record<string, readonly [string, string]>
 
 export type Key = keyof typeof STRINGS

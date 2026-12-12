@@ -6,6 +6,7 @@ import { login } from './pages/login'
 import { register } from './pages/register'
 import { reset } from './pages/reset'
 import { verify } from './pages/verify'
+import { upstream } from './upstream/oauth'
 
 export const app = new Hono<{ Bindings: Env }>()
 
@@ -20,6 +21,7 @@ app.route('/', register)
 app.route('/', verify)
 app.route('/', reset)
 app.route('/', confirmEmail)
+app.route('/', upstream)
 
 export default {
   fetch: app.fetch,
