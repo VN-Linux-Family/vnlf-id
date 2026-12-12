@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { backup, purgeExpired } from './backup'
 import type { Env } from './env'
 import { account } from './pages/account'
 import { confirmEmail } from './pages/confirmEmail'
@@ -35,5 +36,8 @@ app.route('/', revoke)
 
 export default {
   fetch: app.fetch,
-  async scheduled(_controller: ScheduledController, _env: Env, _ctx: ExecutionContext) {},
+  async scheduled(controller: ScheduledController, env: Env, _ctx: ExecutionContext) {
+    await purgeExpired(env.DB)
+    await backup(env, new Date(controller.scheduledTime))
+  },
 }
