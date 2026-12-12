@@ -50,7 +50,10 @@ Emails are trimmed and lowercased on both sides, the rule both sites already use
     check on a merged account (someone may have registered on the apps site with another person's address).
   - When a later import merges into an account that is already in VNLF ID and whose email nobody has proven
     (an apps password imported alone earlier, or a VNLF ID registration), that account's own ways get the
-    check too, whichever side arrives second.
+    check too, whichever side arrives second. Its sessions end and its refresh tokens are revoked before
+    anything merges in, and the merge does not set its `email_verified`: a proof on the merging side belongs
+    to that side's ways. Otherwise someone who registered another person's address could keep using a
+    session and receive that person's old ids (`legacy_id`), and with them the old site accounts and roles.
   - The apps password and the VNLF password both keep working (one credential per origin).
   - Reason: VNLF Social never checked emails. Someone could have registered there with another person's address,
     then reach that person's apps-site account through the merge.
