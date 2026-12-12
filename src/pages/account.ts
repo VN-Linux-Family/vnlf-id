@@ -1,5 +1,6 @@
 import { type Context, Hono } from 'hono'
 import { findClient } from '../clients'
+import { backchannelLogout } from '../oidc/backchannel'
 import type { Env } from '../env'
 import { checkCsrf, csrfToken } from '../lib/csrf'
 import { type Locale, pickLocale, t } from '../lib/i18n'
@@ -165,8 +166,9 @@ account.post('/account/password', async (c) => {
   const outcome = await passwordRight(c, me.user, field(form, 'current'))
   if (outcome !== 'ok') return passwordError(c, locale, me.user, outcome, 'password')
   await setPassword(c.env.DB, me.user.id, password)
-  // Every other browser and App Center goes; this browser gets a fresh session.
+  // Every other browser and App Center goes; this browser gets a fresh session. VNLF Social ends its sessions too.
   await signOutEverywhere(c.env.DB, me.user.id)
+  await backchannelLogout(c, me.user.id, 'password')
   await startSession(c, me.user.id)
   return accountPage(c, locale, me.user, undefined, 200, t(locale, 'account.password_changed'))
 })
@@ -185,6 +187,7 @@ account.post('/account/delete', async (c) => {
   // Sessions, refresh tokens, codes, passwords, links and old ids go with the row (ON DELETE CASCADE).
   await c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(me.user.id).run()
   await endSession(c)
+  await backchannelLogout(c, me.user.id, 'deleted')
   return page(c, {
     locale,
     title: t(locale, 'account.deleted_title'),
@@ -201,6 +204,7 @@ account.post('/account/signout-all', async (c) => {
   if (!checkCsrf(c, form.csrf)) return accountPage(c, locale, me.user, t(locale, 'csrf'), 403)
   await signOutEverywhere(c.env.DB, me.user.id)
   await endSession(c)
+  await backchannelLogout(c, me.user.id, 'signout')
   return signedOut(c, locale)
 })
 

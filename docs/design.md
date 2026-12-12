@@ -99,6 +99,7 @@ argon2id with 64 MiB per check does not fit the Workers free plan (10 ms CPU, 12
 | `GET /userinfo` | Bearer access token |
 | `POST /revoke` | refresh tokens (RFC 7009) |
 | `GET /logout` | ends the VNLF ID session; `post_logout_redirect_uri` must be registered for the client |
+| Back-channel logout (sent) | OpenID Connect Back-Channel Logout 1.0, to clients with `backchannelLogout` (VNLF Social). When a password changes or is reset, the account is deleted, or the person signs out everywhere, VNLF ID POSTs `logout_token` (ES256, `typ: logout+jwt`, `aud` the client, `sub`, `jti`, `events`, `reason` = `password`/`deleted`/`signout`, 120 s) and the client ends its sessions of that account. Best effort, 5 s timeout: a client that is down never stops the change. Discovery: `backchannel_logout_supported: true`, `backchannel_logout_session_supported: false`. |
 
 ### 3.1 Tokens
 

@@ -12,6 +12,7 @@ import { passwordProblem, tokenProblem } from './forms'
 import { hidden, html, notice, page } from './layout'
 import { field } from './login'
 import { mayMail } from './register'
+import { backchannelLogout } from '../oidc/backchannel'
 
 type C = Context<{ Bindings: Env }>
 
@@ -94,6 +95,7 @@ reset.post('/reset', async (c) => {
   await setPassword(c.env.DB, user.id, password)
   await markEmailVerified(c.env.DB, user.id)
   await signOutEverywhere(c.env.DB, user.id)
+  await backchannelLogout(c, user.id, 'password')
   await startSession(c, user.id)
   return c.redirect('/account', 302)
 })
