@@ -47,7 +47,11 @@ export function merge({ apps, vnlf, vnlfLinks, existing, newId = () => crypto.ra
   }
 
   const addApps = (a, userId, needsCheck) => {
-    out.credentials.push({ user_id: userId, source: 'apps', kind: 'pbkdf2', hash: a.password_hash, salt: a.salt, needs_email_check: needsCheck ? 1 : 0 })
+    // An apps row with no password (an account made without one) gets no credential: an empty hash
+    // would show "password set" and ask for a password nobody has.
+    if (a.password_hash) {
+      out.credentials.push({ user_id: userId, source: 'apps', kind: 'pbkdf2', hash: a.password_hash, salt: a.salt, needs_email_check: needsCheck ? 1 : 0 })
+    }
     out.legacy.push({ source: 'apps', legacy_id: String(a.id), user_id: userId })
   }
 
@@ -92,7 +96,9 @@ export function merge({ apps, vnlf, vnlfLinks, existing, newId = () => crypto.ra
     // need the email check unless a Google link with this address proves them.
     const merged = !!existingId || !!a
     const vnlfCheck = merged && !vnlfProven
-    out.credentials.push({ user_id: userId, source: 'vnlf', kind: 'argon2id_legacy', hash: v.password_hash, salt: '', needs_email_check: vnlfCheck ? 1 : 0 })
+    if (v.password_hash) {
+      out.credentials.push({ user_id: userId, source: 'vnlf', kind: 'argon2id_legacy', hash: v.password_hash, salt: '', needs_email_check: vnlfCheck ? 1 : 0 })
+    }
     for (const l of vLinks) {
       if (l.provider !== 'google' && l.provider !== 'discord') continue
       out.identities.push({ ...l, user_id: userId, needs_email_check: vnlfCheck ? 1 : 0 })
