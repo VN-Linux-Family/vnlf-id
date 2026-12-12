@@ -73,6 +73,8 @@ const STRINGS = {
   'account.password': ['Mật khẩu', 'Password'],
   'account.link': ['Nối {provider}', 'Link {provider}'],
   'account.unlink': ['Bỏ nối', 'Unlink'],
+  'account.signout_all': ['Đăng xuất mọi nơi', 'Sign out everywhere'],
+  'up.confirm_first': ['Xác nhận email của tài khoản trước, rồi mới nối Google hoặc Discord. Liên kết xác nhận nằm trong thư VNLF đã gửi.', 'Confirm the account email first, then link Google or Discord. The confirmation link is in the email VNLF sent.'],
   'account.last_way': ['Đây là cách đăng nhập duy nhất còn lại, nên chưa bỏ nối được. Đặt mật khẩu trước (Quên mật khẩu).', 'This is your only way to sign in, so it cannot be unlinked. Set a password first (Forgot your password).'],
   'authorize.bad': ['Liên kết đăng nhập này không đúng', 'This sign-in link is not right'],
   'authorize.bad_lead': ['Ứng dụng đã mở trang này với thông tin không hợp lệ. Quay lại ứng dụng và thử lại; nếu vẫn lỗi, báo cho VNLF.', 'The app opened this page with details that are not valid. Go back to the app and try again; if it keeps failing, tell VNLF.'],
@@ -106,8 +108,8 @@ export function pickLocale(c: Context, formLang?: string): Locale {
   if (fromForm) return fromForm
   const fromLink = supported(c.req.query('lang'))
   if (fromLink) {
-    setCookie(c, 'vnlf_lang', fromLink, { path: '/', secure: true, sameSite: 'Lax', maxAge: 365 * 24 * 3600 })
+    setCookie(c, 'vnlf_lang', fromLink, { path: '/', secure: true, sameSite: 'Lax', maxAge: 365 * 24 * 3600, prefix: 'host' })
     return fromLink
   }
-  return supported(getCookie(c, 'vnlf_lang')) ?? 'vi'
+  return supported(getCookie(c, 'vnlf_lang', 'host')) ?? 'vi'
 }

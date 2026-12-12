@@ -48,10 +48,19 @@ Emails are trimmed and lowercased on both sides, the rule both sites already use
     holds the VNLF password may be different people.
   - The same rule holds the other way: an apps password whose apps email was never confirmed also needs the
     check on a merged account (someone may have registered on the apps site with another person's address).
+  - When a later import merges into an account that is already in VNLF ID and whose email nobody has proven
+    (an apps password imported alone earlier, or a VNLF ID registration), that account's own ways get the
+    check too, whichever side arrives second.
   - The apps password and the VNLF password both keep working (one credential per origin).
   - Reason: VNLF Social never checked emails. Someone could have registered there with another person's address,
     then reach that person's apps-site account through the merge.
 - VNLF users waiting for deletion (`PENDING_DELETION`) are not imported.
+- The same worry applies to accounts made in VNLF ID: someone may register another person's address before
+  its owner does. So:
+  - the registration link confirms the email only for someone signed in to that account;
+  - Google or Discord can be linked only once the email is confirmed;
+  - a password reset (which proves the mailbox) removes the links of an account nobody had confirmed, and
+    signs out every browser and app.
 - Both sides keep a map from their old ids to `sub` (`legacy_ids`), so each service finds its own user row.
 
 ### 2.2 Legacy passwords
@@ -117,7 +126,8 @@ Pages:
 - `/verify?token=`: confirms the email.
 - `/forgot`, `/reset?token=`
 - `/confirm-email`: the step for `needs_email_check`.
-- `/account`: name, linked Google/Discord, sign out everywhere.
+- `/account`: name, linked Google/Discord, send the confirmation link again, sign out everywhere (every
+  browser session and every app's refresh token).
 
 ## 5. Security requirements
 
@@ -126,7 +136,10 @@ Pages:
   - Exact redirect URI match. The loopback rule matches scheme, host `127.0.0.1`, path `/callback`, and any port.
 - **Abuse limits and data:**
   - CSRF token on every form (double-submit, bound to a pre-session cookie).
-  - Rate limits in KV:
+  - Every cookie is `__Host-` prefixed (Secure, `Path=/`, no `Domain`), so no other `*.vietnamlinuxfamily.net`
+    host can plant one. A Google/Discord link flow is bound to the hash of the session that started it.
+  - Rate limits in D1, counted with one atomic upsert per attempt *before* the password check (parallel
+    guesses cannot slip past, and never reach VNLF Social's argon2id); a right password takes its count back:
     - 10 failed sign-ins per 15 minutes per account and per IP;
     - 5 registrations per hour per IP;
     - one email per 5 minutes per account and purpose.
@@ -147,7 +160,7 @@ Pages:
 - **Cloudflare resources:**
   - Worker `vnlf-id` on the custom domain `id.vietnamlinuxfamily.net`;
   - D1 `vnlf-id-db`;
-  - KV `vnlf-id-limits`;
+  - KV `vnlf-id-limits` (Google discovery cache only; the counters live in D1);
   - R2 bucket `vnlf-id-backups` (private).
 - **Secrets:** `SIGNING_KEYS` (JSON list of private JWKs, newest first), `RESEND_API_KEY`, `GOOGLE_CLIENT_ID`,
   `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `CLIENT_SECRETS` (JSON: client id to secret),

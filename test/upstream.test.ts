@@ -75,7 +75,7 @@ describe('Google and Discord', () => {
     discord({ id: 'd-2', email: user.email, verified: true })
     const res = await signInWith(new Browser(), 'discord')
     expect(res.status).toBe(200)
-    expect(res.headers.getSetCookie().some((l) => l.startsWith('vnlf_id='))).toBe(false)
+    expect(res.headers.getSetCookie().some((l) => l.startsWith('__Host-vnlf_id='))).toBe(false)
     expect(outbound.sent.map((m) => m.to)).toEqual([user.email])
   })
 
@@ -97,8 +97,8 @@ describe('Google and Discord', () => {
     expect(await findIdentity(env.DB, 'google', 'g-4')).toBeNull()
   })
 
-  it('linking from the account page adds discord to the signed-in account', async () => {
-    const user = await makeUser({ password: 'mat-khau-123' })
+  it('linking from the account page adds discord to the signed-in, confirmed account', async () => {
+    const user = await makeUser({ password: 'mat-khau-123', verified: true })
     const b = new Browser()
     await b.post('/login', { identifier: user.email, password: 'mat-khau-123' })
     discord({ id: 'd-3', email: 'other-address@example.com', verified: false })

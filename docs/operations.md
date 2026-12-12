@@ -6,9 +6,9 @@
 |---|---|---|
 | Worker | `vnlf-id` | custom domain `id.vietnamlinuxfamily.net` |
 | D1 | `vnlf-id-db` | migrations in `migrations/`; Time Travel covers recent days |
-| KV | `vnlf-id-limits` | rate-limit counters, Google discovery cache |
+| KV | `vnlf-id-limits` | Google discovery cache (rate-limit counters are in D1, table `limits`) |
 | R2 | `vnlf-id-backups` | private; daily JSON of every table, 30 days kept |
-| Cron | `17 3 * * *` | backup + purge of expired sessions, codes, links |
+| Cron | `17 3 * * *` | backup + purge of expired sessions, codes, links, limit counters |
 
 ## Secrets (names only; values never in the repo or logs)
 
@@ -49,5 +49,7 @@ See `tools/import/README.md`. The apps list can be imported at phase B; the VNLF
 
 ## Quotas (free plan)
 
-A sign-in is a handful of D1 reads and writes plus one PBKDF2 (100 000 rounds, the Workers maximum).
-KV writes: one per failed sign-in and per email sent. Both stay far inside the free limits at this size.
+A sign-in is a handful of D1 reads and writes plus one PBKDF2 (100 000 rounds, the Workers maximum); a
+wrong password on an account with both an apps and a VNLF ID password runs two. Measure the CPU time on
+the real plan after the first deploy. Each attempt also writes two limit rows in D1.
+KV is written once a day (Google discovery). All of this stays far inside the free limits at this size.

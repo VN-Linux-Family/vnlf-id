@@ -91,3 +91,30 @@ test('sql quotes strings and never updates existing rows by replace', () => {
   assert.doesNotMatch(sql, /INSERT OR REPLACE|DELETE /)
   assert.match(sql, /INSERT OR IGNORE INTO users/)
 })
+
+test('apps first, VNLF later: the unconfirmed apps password already here needs the check once VNLF merges in', () => {
+  const existing = { byEmail: { 'lan@example.com': 'u-lan' }, unconfirmed: ['u-lan'], legacy: { 'apps:a1': 'u-lan' }, usernames: [] }
+  const out = merge({ apps: [apps({ email_verified: 0 })], vnlf: [vnlf()], vnlfLinks: [{ provider: 'google', provider_user_id: 'g1', user_id: 'v1', email: 'lan@example.com' }], existing, newId: ids })
+  assert.deepEqual(out.flagExisting, ['u-lan'])
+  const sql = toSql(out)
+  const flag = sql.indexOf("UPDATE credentials SET needs_email_check = 1 WHERE user_id = 'u-lan';")
+  assert.ok(flag > 0)
+  assert.ok(flag < sql.indexOf('INSERT OR IGNORE INTO credentials'))
+  assert.ok(flag < sql.indexOf("UPDATE users SET email_verified = 1 WHERE id = 'u-lan';"))
+  assert.match(sql, /UPDATE identities SET needs_email_check = 1 WHERE user_id = 'u-lan';/)
+})
+
+test('a VNLF ID registrant with an unconfirmed address: a confirmed apps user merging in flags the registrant ways', () => {
+  const existing = { byEmail: { 'lan@example.com': 'u-reg' }, unconfirmed: ['u-reg'], legacy: {}, usernames: [] }
+  const out = merge({ apps: [apps()], vnlf: [], vnlfLinks: [], existing, newId: ids })
+  assert.deepEqual(out.flagExisting, ['u-reg'])
+  assert.deepEqual(out.credentials.map((c) => [c.user_id, c.source, c.needs_email_check]), [['u-reg', 'apps', 0]])
+  assert.deepEqual(out.verifiedUpdates, ['u-reg'])
+})
+
+test('a confirmed account already here keeps its own ways', () => {
+  const existing = { byEmail: { 'lan@example.com': 'u-ok' }, unconfirmed: [], legacy: {}, usernames: [] }
+  const out = merge({ apps: [apps()], vnlf: [vnlf({ id: 'v9', email_normalized: 'lan@example.com', username_normalized: 'x9' })], vnlfLinks: [], existing, newId: ids })
+  assert.deepEqual(out.flagExisting, [])
+  assert.doesNotMatch(toSql(out), /UPDATE (credentials|identities) SET needs_email_check/)
+})

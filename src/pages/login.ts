@@ -4,7 +4,7 @@ import { hashPassword, ipHash, sha256Hex, verifyPbkdf2 } from '../lib/crypto'
 import { checkCsrf, csrfToken } from '../lib/csrf'
 import { checkLegacyPassword, moveLegacyPassword, vnlfLegacyId } from '../legacy'
 import { type Locale, pickLocale, t } from '../lib/i18n'
-import { bump, clientIp, isLimited } from '../lib/limits'
+import { bump, clientIp, undo } from '../lib/limits'
 import { startSession } from '../store/sessions'
 import { providers } from '../upstream/oauth'
 import { askEmailCheck } from './confirmEmail'
@@ -112,19 +112,22 @@ login.post('/login', async (c) => {
 
   const accountKey = `fail:acct:${await sha256Hex(normalize(identifier))}`
   const ipKey = `fail:ip:${await ipHash(clientIp(c.req), c.env.IP_HASH_SALT)}`
-  if ((await isLimited(c.env, accountKey, MAX_FAILURES)) || (await isLimited(c.env, ipKey, MAX_FAILURES))) {
+  // Counted before the check, so parallel guesses are cut off at the limit (and never reach VNLF Social's
+  // argon2id); a right password takes its count back.
+  const tries = Math.max(await bump(c.env, accountKey, FAILURE_WINDOW), await bump(c.env, ipKey, FAILURE_WINDOW))
+  if (tries > MAX_FAILURES) {
     return loginForm(c, locale, { returnTo, identifier, error: t(locale, 'login.limited'), status: 429 })
   }
 
   const result = await checkPassword(c.env, identifier, field(form, 'password'))
   if (!result.ok) {
-    await bump(c.env, accountKey, FAILURE_WINDOW)
-    await bump(c.env, ipKey, FAILURE_WINDOW)
     if (result.reason === 'unreachable') {
       return loginForm(c, locale, { returnTo, identifier, error: t(locale, 'login.legacy_down'), status: 503 })
     }
     return loginForm(c, locale, { returnTo, identifier, error: t(locale, 'login.wrong'), status: 401 })
   }
+  await undo(c.env, accountKey)
+  await undo(c.env, ipKey)
   if (result.credential.needs_email_check) {
     return askEmailCheck(c, locale, result.user, `credential:${result.credential.source}`, returnTo)
   }

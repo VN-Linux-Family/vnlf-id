@@ -23,7 +23,7 @@ export async function askEmailCheck(c: C, locale: Locale, user: User, subject: s
   if (await mayMail(c.env, user.id, 'confirm')) {
     const pending = randomToken()
     const token = await issueEmailToken(c.env.DB, user.id, 'confirm', { returnTo, subject, browserHash: await sha256Hex(pending) })
-    setCookie(c, PENDING, pending, { path: '/', httpOnly: true, secure: true, sameSite: 'Lax', maxAge: 24 * 3600 })
+    setCookie(c, PENDING, pending, { path: '/', httpOnly: true, secure: true, sameSite: 'Lax', maxAge: 24 * 3600, prefix: 'host' })
     const link = `${c.env.ISSUER}/confirm-email?token=${token}&lang=${locale}`
     await sendEmail(c.env, buildMail('confirm', locale, user.email, { name: user.display_name, link }), 'confirm')
   }
@@ -35,7 +35,7 @@ export async function askEmailCheck(c: C, locale: Locale, user: User, subject: s
 }
 
 async function sameBrowser(c: C, browserHash: string | null): Promise<boolean> {
-  const pending = getCookie(c, PENDING)
+  const pending = getCookie(c, PENDING, 'host')
   return !!pending && !!browserHash && safeEqual(await sha256Hex(pending), browserHash)
 }
 
@@ -70,7 +70,7 @@ confirmEmail.post('/confirm-email', async (c) => {
   if (!used.ok) return fail(tokenProblem(locale, used.reason), 400)
   await markEmailVerified(c.env.DB, used.row.user_id)
   if (used.row.subject) await clearEmailCheck(c.env.DB, used.row.user_id, used.row.subject)
-  deleteCookie(c, PENDING, { path: '/', secure: true })
+  deleteCookie(c, PENDING, { path: '/', secure: true, prefix: 'host' })
   const next = `/login?return_to=${encodeURIComponent(used.row.return_to ?? '/account')}&lang=${locale}`
   return page(c, {
     locale,

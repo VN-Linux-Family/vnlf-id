@@ -6,7 +6,7 @@ import { buildMail, sendEmail } from '../lib/email'
 import { type Locale, pickLocale, t } from '../lib/i18n'
 import { clientIp, limit } from '../lib/limits'
 import { issueEmailToken, peekEmailToken, useEmailToken } from '../store/emailTokens'
-import { endAllSessions, startSession } from '../store/sessions'
+import { signOutEverywhere, startSession } from '../store/sessions'
 import { findById, findByLogin, markEmailVerified, setPassword } from '../store/users'
 import { passwordProblem, tokenProblem } from './forms'
 import { hidden, html, notice, page } from './layout'
@@ -88,9 +88,12 @@ reset.post('/reset', async (c) => {
   if (problem) return resetForm(c, locale, token, problem, 400)
   const used = await useEmailToken(c.env.DB, token, 'reset')
   if (!used.ok) return forgotForm(c, locale, { error: tokenProblem(locale, used.reason), status: 400 })
+  // Proving the mailbox makes this person the owner. Links made while nobody had proven it may belong
+  // to whoever registered the address first, so they go; the owner can link again.
+  if (!user.email_verified) await c.env.DB.prepare('DELETE FROM identities WHERE user_id = ?').bind(user.id).run()
   await setPassword(c.env.DB, user.id, password)
   await markEmailVerified(c.env.DB, user.id)
-  await endAllSessions(c.env.DB, user.id)
+  await signOutEverywhere(c.env.DB, user.id)
   await startSession(c, user.id)
   return c.redirect('/account', 302)
 })

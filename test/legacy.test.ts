@@ -64,7 +64,7 @@ describe('VNLF Social passwords', () => {
     vnlfAnswers(user.legacyId, 'mat-khau-vnlf')
     const res = await new Browser().post('/login', { identifier: user.email, password: 'mat-khau-vnlf' })
     expect(res.status).toBe(200)
-    expect(res.headers.getSetCookie().some((l) => l.startsWith('vnlf_id='))).toBe(false)
+    expect(res.headers.getSetCookie().some((l) => l.startsWith('__Host-vnlf_id='))).toBe(false)
     const [cred] = await credentialsOf(env.DB, user.id)
     expect([cred.kind, cred.needs_email_check]).toEqual(['pbkdf2', true])
   })

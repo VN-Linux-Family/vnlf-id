@@ -105,7 +105,7 @@ describe('merged accounts', () => {
     const b = new Browser()
     const first = await b.post('/login', { identifier: user.email, password: 'mat-khau-vnlf-1', return_to: '/authorize?client_id=apps-site' })
     expect(first.status).toBe(200)
-    expect(first.headers.getSetCookie().some((l) => l.startsWith('vnlf_id='))).toBe(false)
+    expect(first.headers.getSetCookie().some((l) => l.startsWith('__Host-vnlf_id='))).toBe(false)
     expect(outbound.sent.map((m) => m.to)).toEqual([user.email])
 
     const link = outbound.lastLink(user.email)

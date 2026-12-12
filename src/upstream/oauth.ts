@@ -4,14 +4,16 @@ import type { Env } from '../env'
 import { base64url, randomToken, safeEqual } from '../lib/crypto'
 import { type Locale, pickLocale, t } from '../lib/i18n'
 import { askEmailCheck } from '../pages/confirmEmail'
+import { html, notice, page } from '../pages/layout'
 import { loginForm, safeReturnTo } from '../pages/login'
-import { currentUser, startSession } from '../store/sessions'
+import { currentUser, sessionHash, startSession } from '../store/sessions'
 import { createUser, findById, findByEmail, findIdentity, linkIdentity } from '../store/users'
 import { discordProvider } from './discord'
 import { googleProvider } from './google'
 import type { Provider } from './provider'
 
 type C = Context<{ Bindings: Env }>
+// link: hash of the session cookie that started a link from the account page.
 type Saved = { p: string; s: string; v: string; r: string; l: Locale; link?: string }
 
 const COOKIE = 'vnlf_up'
@@ -30,14 +32,24 @@ async function challengeOf(verifier: string): Promise<string> {
 }
 
 function readSaved(c: C): Saved | null {
-  const raw = getCookie(c, COOKIE)
-  deleteCookie(c, COOKIE, { path: '/', secure: true })
+  const raw = getCookie(c, COOKIE, 'host')
+  deleteCookie(c, COOKIE, { path: '/', secure: true, prefix: 'host' })
   if (!raw) return null
   try {
     return JSON.parse(atob(raw.replace(/-/g, '+').replace(/_/g, '/'))) as Saved
   } catch {
     return null
   }
+}
+
+function confirmFirst(c: C, locale: Locale) {
+  return page(c, {
+    locale,
+    status: 403,
+    title: t(locale, 'account.title'),
+    body: html`<h1>${t(locale, 'account.title')}</h1>${notice('error', t(locale, 'up.confirm_first'))}
+<a class="button" href="/account">${t(locale, 'verify.continue')}</a>`,
+  })
 }
 
 export const upstream = new Hono<{ Bindings: Env }>()
@@ -50,7 +62,10 @@ upstream.get('/login/:provider', async (c) => {
   if (c.req.query('link')) {
     const me = await currentUser(c)
     if (!me) return c.redirect(`/login?return_to=${encodeURIComponent('/account')}`, 302)
-    link = me.user.id
+    // Someone may have registered this address before its owner: nothing gets linked until the
+    // mailbox is proven, and a reset by the owner then starts clean.
+    if (!me.user.email_verified) return confirmFirst(c, locale)
+    link = (await sessionHash(c)) ?? undefined
   }
   const saved: Saved = { p: provider.key, s: randomToken(), v: randomToken(), r: link ? '/account' : safeReturnTo(c.req.query('return_to')), l: locale, link }
   setCookie(c, COOKIE, base64url(new TextEncoder().encode(JSON.stringify(saved))), {
@@ -59,6 +74,7 @@ upstream.get('/login/:provider', async (c) => {
     secure: true,
     sameSite: 'Lax',
     maxAge: 600,
+    prefix: 'host',
   })
   const url = await provider.authorizeUrl({ redirectUri: `${c.env.ISSUER}/callback/${provider.key}`, state: saved.s, challenge: await challengeOf(saved.v) })
   return c.redirect(url, 302)
@@ -89,7 +105,9 @@ upstream.get('/callback/:provider', async (c) => {
   // Linking from the account page: the signed-in account gets this provider.
   if (saved.link) {
     const me = await currentUser(c)
-    if (!me || me.user.id !== saved.link) return fail('up.failed', 400)
+    const hash = await sessionHash(c)
+    if (!me || !hash || !safeEqual(hash, saved.link)) return fail('up.failed', 400)
+    if (!me.user.email_verified) return confirmFirst(c, locale)
     if (known && known.user_id !== me.user.id) return fail('up.taken', 409)
     if (!known) {
       try {

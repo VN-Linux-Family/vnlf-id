@@ -31,6 +31,7 @@ export async function purgeExpired(db: D1Database): Promise<void> {
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now),
     db.prepare('DELETE FROM auth_codes WHERE expires_at <= ?').bind(now - 3600),
     db.prepare('DELETE FROM email_tokens WHERE expires_at <= ?').bind(now - 24 * 3600),
+    db.prepare('DELETE FROM limits WHERE reset_at <= ?').bind(now),
     db.prepare('DELETE FROM refresh_tokens WHERE expires_at <= ? OR (revoked = 1 AND rotated_at IS NOT NULL AND rotated_at <= ?)').bind(now, now - 30 * 24 * 3600),
   ])
 }

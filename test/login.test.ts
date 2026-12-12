@@ -8,7 +8,7 @@ describe('password sign-in', () => {
     const res = await b.post('/login', { identifier: user.email, password: 'mat-khau-dung-1', return_to: '/authorize?client_id=apps-site' })
     expect(res.status).toBe(302)
     expect(res.headers.get('location')).toBe('/authorize?client_id=apps-site')
-    const cookie = res.headers.getSetCookie().find((l) => l.startsWith('vnlf_id='))!
+    const cookie = res.headers.getSetCookie().find((l) => l.startsWith('__Host-vnlf_id='))!
     expect(cookie).toMatch(/HttpOnly/)
     expect(cookie).toMatch(/Secure/)
     expect(cookie).toMatch(/SameSite=Lax/)
@@ -42,7 +42,7 @@ describe('password sign-in', () => {
     await b.get('/login')
     const res = await b.post('/login', { identifier: user.email, password: 'mat-khau-dung-1' }, { csrf: false })
     expect(res.status).toBe(403)
-    expect(res.headers.getSetCookie().some((l) => l.startsWith('vnlf_id='))).toBe(false)
+    expect(res.headers.getSetCookie().some((l) => l.startsWith('__Host-vnlf_id='))).toBe(false)
   })
 
   it('the 11th failed sign-in in 15 minutes is refused', async () => {

@@ -39,6 +39,16 @@ export class Browser {
     return res
   }
 
+  // The CSRF cookie, whatever prefix its name carries.
+  csrf(): string | undefined {
+    return [...this.cookies].find(([k]) => k.endsWith('vnlf_csrf'))?.[1]
+  }
+
+  // The session cookie value, whatever prefix its name carries.
+  session(): string | undefined {
+    return [...this.cookies].find(([k]) => k.endsWith('vnlf_id'))?.[1]
+  }
+
   private headers(extra: Record<string, string> = {}) {
     const cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ')
     return { 'CF-Connecting-IP': this.ip, ...(cookie ? { cookie } : {}), ...extra }
@@ -51,8 +61,8 @@ export class Browser {
 
   async post(path: string, fields: Record<string, string>, opts: { csrf?: boolean } = {}) {
     const { SELF } = await import('cloudflare:test')
-    if (opts.csrf !== false && !this.cookies.has('vnlf_csrf')) await this.get('/login')
-    const body = new URLSearchParams({ ...(opts.csrf !== false ? { csrf: this.cookies.get('vnlf_csrf') ?? '' } : {}), ...fields })
+    if (opts.csrf !== false && !this.csrf()) await this.get('/login')
+    const body = new URLSearchParams({ ...(opts.csrf !== false ? { csrf: this.csrf() ?? '' } : {}), ...fields })
     return this.keep(
       await SELF.fetch(new URL(path, 'https://id.test'), {
         method: 'POST',

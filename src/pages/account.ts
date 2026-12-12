@@ -3,7 +3,7 @@ import { findClient } from '../clients'
 import type { Env } from '../env'
 import { checkCsrf, csrfToken } from '../lib/csrf'
 import { type Locale, pickLocale, t } from '../lib/i18n'
-import { currentUser, endSession } from '../store/sessions'
+import { currentUser, endSession, signOutEverywhere } from '../store/sessions'
 import type { User } from '../store/users'
 import { providers } from '../upstream/oauth'
 import { hidden, html, notice, page } from './layout'
@@ -44,7 +44,8 @@ ${identities.map((i) => {
 <div class="alt">${ready
   .filter((p) => !linked.has(p.key))
   .map((p) => html`<a class="button plain" href="/login/${p.key}?link=1&amp;lang=${locale}">${t(locale, 'account.link', { provider: p.label })}</a>`)}
-<a class="button plain" href="/logout">${t(locale, 'account.signout')}</a></div>`,
+<a class="button plain" href="/logout">${t(locale, 'account.signout')}</a></div>
+<form method="post" action="/account/signout-all">${hidden('csrf', token)}${hidden('lang', locale)}<button type="submit" class="plain small">${t(locale, 'account.signout_all')}</button></form>`,
   })
 }
 
@@ -64,6 +65,17 @@ account.post('/account/resend-verify', async (c) => {
   if (!checkCsrf(c, form.csrf)) return accountPage(c, locale, me.user, t(locale, 'csrf'), 403)
   if (!me.user.email_verified) await sendVerifyLink(c, locale, me.user)
   return accountPage(c, locale, me.user, undefined, 200, t(locale, 'account.resent', { email: me.user.email }))
+})
+
+account.post('/account/signout-all', async (c) => {
+  const me = await currentUser(c)
+  if (!me) return c.redirect(`/login?return_to=${encodeURIComponent('/account')}`, 302)
+  const form = await c.req.parseBody()
+  const locale = pickLocale(c, field(form, 'lang', 8))
+  if (!checkCsrf(c, form.csrf)) return accountPage(c, locale, me.user, t(locale, 'csrf'), 403)
+  await signOutEverywhere(c.env.DB, me.user.id)
+  await endSession(c)
+  return signedOut(c, locale)
 })
 
 account.post('/account/unlink', async (c) => {
@@ -91,7 +103,10 @@ account.get('/logout', async (c) => {
     if (state) url.searchParams.set('state', state)
     return c.redirect(url.toString(), 302)
   }
-  const locale = pickLocale(c)
+  return signedOut(c, pickLocale(c))
+})
+
+function signedOut(c: C, locale: Locale) {
   return page(c, {
     locale,
     title: t(locale, 'signedout.title'),
@@ -99,4 +114,4 @@ account.get('/logout', async (c) => {
 <p class="lead">${t(locale, 'signedout.lead')}</p>
 <a class="button" href="/login">${t(locale, 'signedout.again')}</a>`,
   })
-})
+}

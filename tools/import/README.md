@@ -15,3 +15,5 @@ keep them in a private folder with mode 600, never in the repo, and delete them 
 5. `npx wrangler d1 execute vnlf-id-db --remote --file import.sql`
 
 Running it again later only adds what is new: inserts skip existing rows, usernames are set only where free.
+When something merges into an account already here whose email is not confirmed, that account's own
+sign-in ways get the email check (the count is printed as `existing_ways_flagged`).

@@ -28,12 +28,13 @@ const apps = args.apps ? rowsOf(args.apps) : []
 const vnlf = args.vnlf ? parseCsv(readFileSync(args.vnlf, 'utf8')).map((r) => nullIfEmpty(r, ['username_normalized'])) : []
 const vnlfLinks = args.links ? parseCsv(readFileSync(args.links, 'utf8')).map((r) => nullIfEmpty(r, ['email'])) : []
 
-const existing = { byEmail: {}, legacy: {}, usernames: [] }
+const existing = { byEmail: {}, unconfirmed: [], legacy: {}, usernames: [] }
 if (args.existing) {
   for (const r of rowsOf(args.existing)) {
     if (r.k === 'user') {
       existing.byEmail[r.b] = r.a
       if (r.c) existing.usernames.push(r.c)
+      if (Number(r.d) !== 1) existing.unconfirmed.push(r.a)
     } else if (r.k === 'legacy') existing.legacy[r.b] = r.a
   }
 }
@@ -50,6 +51,7 @@ console.log(
       credentials: count(out.credentials, (c) => `${c.source}${c.needs_email_check ? ' (needs email check)' : ''}`),
       identities: count(out.identities, (i) => `${i.provider}${i.needs_email_check ? ' (needs email check)' : ''}`),
       merged_into_existing: out.usernameUpdates.length + new Set(out.verifiedUpdates).size,
+      existing_ways_flagged: out.flagExisting.length,
       skipped: count(out.skipped, (s) => s.reason.replace(/:.*/, '')),
       wrote: args.out,
     },
