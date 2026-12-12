@@ -19,14 +19,14 @@
     {
       "binding": "DB",
       "database_name": "vnlf-id-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "b6c2154d-c907-4b75-a438-60da5a7f1a50",
       "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
     {
       "binding": "LIMITS",
-      "id": "00000000000000000000000000000000"
+      "id": "ba2f694b81bf4b28a76cfe848ab46166"
     }
   ],
   "r2_buckets": [

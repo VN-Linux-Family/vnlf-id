@@ -53,3 +53,9 @@ A sign-in is a handful of D1 reads and writes plus one PBKDF2 (100 000 rounds, t
 wrong password on an account with both an apps and a VNLF ID password runs two. Measure the CPU time on
 the real plan after the first deploy. Each attempt also writes two limit rows in D1.
 KV is written once a day (Google discovery). All of this stays far inside the free limits at this size.
+
+## CI
+
+`docs/ci/test.yml` is the GitHub Actions job (typecheck, Worker tests, import-tool tests). It lives here until
+someone with a token that has the `workflow` scope copies it to `.github/workflows/test.yml`. Until then, run
+`npm run typecheck && npx vitest run && npm run test:tools` before merging.

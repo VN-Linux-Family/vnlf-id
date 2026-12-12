@@ -45,7 +45,7 @@ ${identities.map((i) => {
   .filter((p) => !linked.has(p.key))
   .map((p) => html`<a class="button plain" href="/login/${p.key}?link=1&amp;lang=${locale}">${t(locale, 'account.link', { provider: p.label })}</a>`)}
 <a class="button plain" href="/logout">${t(locale, 'account.signout')}</a></div>
-<form method="post" action="/account/signout-all">${hidden('csrf', token)}${hidden('lang', locale)}<button type="submit" class="plain small">${t(locale, 'account.signout_all')}</button></form>`,
+<form method="post" action="/account/signout-all" class="after">${hidden('csrf', token)}${hidden('lang', locale)}<button type="submit" class="plain small">${t(locale, 'account.signout_all')}</button></form>`,
   })
 }
 
