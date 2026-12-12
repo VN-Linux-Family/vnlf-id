@@ -146,6 +146,11 @@ export async function findIdentity(db: D1Database, provider: Identity['provider'
   return row ? { ...row, needs_email_check: row.needs_email_check === 1 } : null
 }
 
+export async function legacyIdOf(db: D1Database, userId: string, source: 'apps' | 'vnlf'): Promise<string | null> {
+  const row = await db.prepare('SELECT legacy_id FROM legacy_ids WHERE user_id = ? AND source = ? LIMIT 1').bind(userId, source).first<{ legacy_id: string }>()
+  return row?.legacy_id ?? null
+}
+
 export async function legacyUser(db: D1Database, source: 'apps' | 'vnlf', legacyId: string): Promise<User | null> {
   return toUser(
     await db

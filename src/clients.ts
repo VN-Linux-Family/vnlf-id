@@ -6,7 +6,12 @@ export type Client = {
   redirects: string[]
   loopback: boolean
   localhost?: boolean
+  // Loopback paths besides /callback (the dev client stands in for the apps API on a laptop).
+  loopbackPaths?: string[]
   postLogout: string[]
+  // The service whose old user id this client gets as legacy_id (design §2.1: each service finds
+  // its own row). App Center talks to the apps API, so it gets the apps id.
+  legacySource?: 'apps' | 'vnlf'
 }
 
 // Design §3.2. Clients live in code: adding one is a reviewed change, not a database row.
@@ -18,18 +23,29 @@ export function clients(env: Pick<Env, 'DEV_CLIENTS'>): Client[] {
       redirects: ['https://apps-api.vietnamlinuxfamily.net/api/auth/vnlf/callback'],
       loopback: false,
       postLogout: ['https://apps.vietnamlinuxfamily.net/'],
+      legacySource: 'apps',
     },
-    { id: 'caramos-app-center', kind: 'public', redirects: [], loopback: true, postLogout: [] },
+    { id: 'caramos-app-center', kind: 'public', redirects: [], loopback: true, postLogout: [], legacySource: 'apps' },
     {
       id: 'vnlf-social',
       kind: 'confidential',
       redirects: ['https://vietnamlinuxfamily.net/api/v1/auth/vnlf/callback'],
       loopback: false,
       postLogout: ['https://vietnamlinuxfamily.net/'],
+      legacySource: 'vnlf',
     },
   ]
   if (env.DEV_CLIENTS === '1') {
-    list.push({ id: 'dev', kind: 'confidential', redirects: [], loopback: true, localhost: true, postLogout: ['http://127.0.0.1:8788/'] })
+    list.push({
+      id: 'dev',
+      kind: 'confidential',
+      redirects: [],
+      loopback: true,
+      localhost: true,
+      loopbackPaths: ['/api/auth/vnlf/callback'],
+      postLogout: ['http://127.0.0.1:8788/'],
+      legacySource: 'apps',
+    })
   }
   return list
 }
@@ -62,7 +78,7 @@ export function redirectAllowed(client: Client, uri: string | undefined): boolea
     url.port !== '' &&
     port >= 1024 &&
     port <= 65535 &&
-    url.pathname === '/callback' &&
+    (url.pathname === '/callback' || (client.loopbackPaths ?? []).includes(url.pathname)) &&
     !url.search &&
     !url.hash
   )

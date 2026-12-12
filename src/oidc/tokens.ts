@@ -1,4 +1,6 @@
+import { findClient } from '../clients'
 import type { Env } from '../env'
+import { legacyIdOf } from '../store/users'
 import { signJwt } from '../lib/keys'
 import type { User } from '../store/users'
 
@@ -22,7 +24,9 @@ export async function issueTokens(
   env: Env,
   p: { user: User; clientId: string; scope: string; nonce?: string | null; authTime: number },
 ): Promise<{ access_token: string; id_token: string; token_type: 'Bearer'; expires_in: number; scope: string }> {
-  const claims = userClaims(p.user, p.scope)
+  const source = findClient(env, p.clientId)?.legacySource
+  const legacyId = source ? await legacyIdOf(env.DB, p.user.id, source) : null
+  const claims = { ...userClaims(p.user, p.scope), ...(legacyId ? { legacy_id: legacyId } : {}) }
   const access_token = await signJwt(env, { ...claims, aud: p.clientId, client_id: p.clientId, scope: p.scope }, ACCESS_TTL, 'at+jwt')
   const id_token = await signJwt(
     env,

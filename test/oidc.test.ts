@@ -177,3 +177,52 @@ describe('pages and clients', () => {
     expect(formAction).toContain('http://127.0.0.1:*')
   })
 })
+
+describe('legacy ids for clients', () => {
+  const APPS_REDIRECT = 'https://apps-api.vietnamlinuxfamily.net/api/auth/vnlf/callback'
+
+  async function tokensFor(b: Browser, client: string, redirect: string, secret?: string) {
+    const { verifier, challenge } = await pkce()
+    const code = await codeFor(b, { client_id: client, redirect_uri: redirect, challenge })
+    const res = await token(
+      { grant_type: 'authorization_code', code, redirect_uri: redirect, client_id: client, code_verifier: verifier },
+      secret ? `Basic ${btoa(`${client}:${secret}`)}` : undefined,
+    )
+    expect(res.status).toBe(200)
+    return (await res.json()) as { id_token: string; access_token: string }
+  }
+
+  it('apps-site id token carries the apps legacy_id', async () => {
+    const { user, b } = await signedIn()
+    await env.DB.prepare("INSERT INTO legacy_ids (source, legacy_id, user_id) VALUES ('apps', 'a-77', ?)").bind(user.id).run()
+    const t = await tokensFor(b, 'apps-site', APPS_REDIRECT, 'apps-secret')
+    expect(decodeJwt(t.id_token).legacy_id).toBe('a-77')
+  })
+
+  it('App Center access token carries the apps legacy_id', async () => {
+    const { user, b } = await signedIn()
+    await env.DB.prepare("INSERT INTO legacy_ids (source, legacy_id, user_id) VALUES ('apps', 'a-78', ?)").bind(user.id).run()
+    await env.DB.prepare("INSERT INTO legacy_ids (source, legacy_id, user_id) VALUES ('vnlf', 'v-78', ?)").bind(user.id).run()
+    const t = await tokensFor(b, APP_CENTER, LOOPBACK)
+    expect(decodeJwt(t.access_token).legacy_id).toBe('a-78')
+  })
+
+  it('no legacy row, no claim', async () => {
+    const { b } = await signedIn()
+    const t = await tokensFor(b, 'apps-site', APPS_REDIRECT, 'apps-secret')
+    expect('legacy_id' in decodeJwt(t.id_token)).toBe(false)
+    expect('legacy_id' in decodeJwt(t.access_token)).toBe(false)
+  })
+
+  it('dev client accepts the apps callback path', async () => {
+    const { b } = await signedIn()
+    const { challenge } = await pkce()
+    const ok = await b.get(authorizePath({ client_id: 'dev', redirect_uri: 'http://127.0.0.1:8787/api/auth/vnlf/callback', code_challenge: challenge }))
+    expect(ok.status).toBe(302)
+    expect(new URL(ok.headers.get('location')!).searchParams.get('code')).toBeTruthy()
+    const bad = await b.get(authorizePath({ client_id: 'dev', redirect_uri: 'http://127.0.0.1:8787/api/x', code_challenge: challenge }))
+    expect(bad.status).toBe(400)
+    const appCenter = await b.get(authorizePath({ client_id: APP_CENTER, redirect_uri: 'http://127.0.0.1:8787/api/auth/vnlf/callback', code_challenge: challenge }))
+    expect(appCenter.status).toBe(400)
+  })
+})
