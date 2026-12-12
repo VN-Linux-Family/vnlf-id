@@ -46,6 +46,8 @@ Emails are trimmed and lowercased on both sides, the rule both sites already use
     and only opening it **in the same browser** clears the mark, for that one way only. Confirming the email
     another way (registration link, password reset) does not clear it: the mailbox owner and the person who
     holds the VNLF password may be different people.
+  - The same rule holds the other way: an apps password whose apps email was never confirmed also needs the
+    check on a merged account (someone may have registered on the apps site with another person's address).
   - The apps password and the VNLF password both keep working (one credential per origin).
   - Reason: VNLF Social never checked emails. Someone could have registered there with another person's address,
     then reach that person's apps-site account through the merge.
