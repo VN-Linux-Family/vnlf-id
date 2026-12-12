@@ -82,7 +82,7 @@ const STRINGS = {
   'account.resend': ['Gửi lại liên kết xác nhận', 'Send the confirmation link again'],
   'account.resent': ['Đã gửi liên kết xác nhận tới {email}. Nếu chưa thấy, xem cả thư mục Spam; mỗi 5 phút gửi được một lần.', 'A confirmation link was sent to {email}. If you do not see it, check the spam folder; one link can be sent every 5 minutes.'],
   'login.lead_for': ['Đăng nhập để tiếp tục vào {app}. Dùng tài khoản VNLF hoặc tài khoản trang ứng dụng bạn đã có.', 'Sign in to continue to {app}. Use the VNLF or apps site account you already have.'],
-  'register.lead_for': ['Tạo tài khoản để dùng {app}. Tài khoản này cũng dùng được cho VNLF, trang ứng dụng và App Center.', 'Create an account to use {app}. It also works for VNLF, the apps site and the App Center.'],
+  'register.lead_for': ['Tạo tài khoản để dùng {app}. Cùng tài khoản này đăng nhập được mọi nơi của VNLF.', 'Create an account to use {app}. The same account signs you in everywhere at VNLF.'],
   'account.edit_name': ['Đổi tên hiển thị', 'Change the display name'],
   'account.new_name': ['Tên hiển thị mới', 'New display name'],
   'account.save_name': ['Lưu tên', 'Save the name'],
