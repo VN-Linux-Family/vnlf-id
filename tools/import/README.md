@@ -15,6 +15,9 @@ keep them in a private folder with mode 600, never in the repo, and delete them 
 5. `npx wrangler d1 execute vnlf-id-db --remote --file import.sql`
 
 Running it again later only adds what is new: inserts skip existing rows, usernames are set only where free.
+A VNLF user that an earlier run brought in without its password hash (an export without `password_hash`)
+gets the hash on a later run, under the same email check rule, unless the account has set its own password
+since (that replaces every password it had). `existing.sql` lists each account's credential sources for this.
 When something merges into an account already here whose email is not confirmed, that account's own
 sign-in ways get the email check, its sessions end and its refresh tokens are revoked (the count is
 printed as `existing_ways_flagged`).

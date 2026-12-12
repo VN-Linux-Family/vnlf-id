@@ -24,6 +24,9 @@ export function merge({ apps, vnlf, vnlfLinks, existing, newId = () => crypto.ra
   }
   const legacyMap = existing.legacy ?? {}
   const usernames = new Set((existing.usernames ?? []).map(norm))
+  // Credential sources per account already here, and the accounts an apps user went into.
+  const credSources = existing.credentials ?? {}
+  const appsMerged = new Set(Object.entries(legacyMap).filter(([k]) => k.startsWith('apps:')).map(([, id]) => id))
 
   const links = new Map()
   for (const l of vnlfLinks) {
@@ -46,6 +49,19 @@ export function merge({ apps, vnlf, vnlfLinks, existing, newId = () => crypto.ra
     return name
   }
 
+  // A VNLF user imported by an earlier run without its password hash gets it now, under the same email
+  // check rule as a first import (merged with apps and no Google link with this address: check). Not
+  // when the account set its own password since (that replaced every password it had) or has one.
+  const lateVnlfPassword = (v, userId) => {
+    if (!v.password_hash || v.status === 'PENDING_DELETION') return
+    const have = credSources[userId] ?? []
+    if (have.includes('vnlf') || have.includes('vnlf_id')) return
+    const email = norm(v.email_normalized)
+    const proven = (links.get(v.id) ?? []).some((l) => l.provider === 'google' && l.email === email)
+    const check = appsMerged.has(userId) && !proven
+    out.credentials.push({ user_id: userId, source: 'vnlf', kind: 'argon2id_legacy', hash: v.password_hash, salt: '', needs_email_check: check ? 1 : 0 })
+  }
+
   const addApps = (a, userId, needsCheck) => {
     // An apps row with no password (an account made without one) gets no credential: an empty hash
     // would show "password set" and ask for a password nobody has.
@@ -57,7 +73,11 @@ export function merge({ apps, vnlf, vnlfLinks, existing, newId = () => crypto.ra
 
   // VNLF first, so a merged account keeps its community username and display name.
   for (const v of vnlf) {
-    if (legacyMap[`vnlf:${v.id}`]) continue
+    const known = legacyMap[`vnlf:${v.id}`]
+    if (known) {
+      lateVnlfPassword(v, known)
+      continue
+    }
     if (v.status === 'PENDING_DELETION') {
       out.skipped.push({ source: 'vnlf', legacy_id: String(v.id), reason: 'pending deletion' })
       continue
