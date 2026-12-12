@@ -53,7 +53,7 @@ ${hidden('csrf', csrfToken(c))}${hidden('return_to', opts.returnTo)}${hidden('la
 export const register = new Hono<{ Bindings: Env }>()
 
 register.get('/register', (c) =>
-  registerForm(c, pickLocale(c, c.req.query('lang')), { returnTo: safeReturnTo(c.req.query('return_to')) }),
+  registerForm(c, pickLocale(c), { returnTo: safeReturnTo(c.req.query('return_to')) }),
 )
 
 register.post('/register', async (c) => {

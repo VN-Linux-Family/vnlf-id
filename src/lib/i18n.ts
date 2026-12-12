@@ -1,4 +1,5 @@
 import type { Context } from 'hono'
+import { getCookie, setCookie } from 'hono/cookie'
 
 export type Locale = 'vi' | 'en'
 
@@ -75,6 +76,9 @@ const STRINGS = {
   'account.last_way': ['Đây là cách đăng nhập duy nhất còn lại, nên chưa bỏ nối được. Đặt mật khẩu trước (Quên mật khẩu).', 'This is your only way to sign in, so it cannot be unlinked. Set a password first (Forgot your password).'],
   'authorize.bad': ['Liên kết đăng nhập này không đúng', 'This sign-in link is not right'],
   'authorize.bad_lead': ['Ứng dụng đã mở trang này với thông tin không hợp lệ. Quay lại ứng dụng và thử lại; nếu vẫn lỗi, báo cho VNLF.', 'The app opened this page with details that are not valid. Go back to the app and try again; if it keeps failing, tell VNLF.'],
+  'switch': ['English', 'Tiếng Việt'],
+  'account.resend': ['Gửi lại liên kết xác nhận', 'Send the confirmation link again'],
+  'account.resent': ['Đã gửi liên kết xác nhận tới {email}. Nếu chưa thấy, xem cả thư mục Spam; mỗi 5 phút gửi được một lần.', 'A confirmation link was sent to {email}. If you do not see it, check the spam folder; one link can be sent every 5 minutes.'],
 } as const satisfies Record<string, readonly [string, string]>
 
 export type Key = keyof typeof STRINGS
@@ -90,7 +94,9 @@ function supported(tag: string | undefined | null): Locale | null {
   return base === 'vi' || base === 'en' ? base : null
 }
 
-// ui_locales (OIDC) or a form's lang field first, then the browser's Accept-Language; Vietnamese otherwise.
+// Vietnamese unless asked otherwise: ui_locales (OIDC, from the app), a form's lang field, a ?lang= link
+// (the footer switch, remembered in a cookie). Browsers' Accept-Language is not used: many people here
+// run an English browser but want Vietnamese pages.
 export function pickLocale(c: Context, formLang?: string): Locale {
   for (const tag of (c.req.query('ui_locales') ?? '').split(' ')) {
     const l = supported(tag)
@@ -98,9 +104,10 @@ export function pickLocale(c: Context, formLang?: string): Locale {
   }
   const fromForm = supported(formLang)
   if (fromForm) return fromForm
-  for (const part of (c.req.header('accept-language') ?? '').split(',')) {
-    const l = supported(part.split(';')[0])
-    if (l) return l
+  const fromLink = supported(c.req.query('lang'))
+  if (fromLink) {
+    setCookie(c, 'vnlf_lang', fromLink, { path: '/', secure: true, sameSite: 'Lax', maxAge: 365 * 24 * 3600 })
+    return fromLink
   }
-  return 'vi'
+  return supported(getCookie(c, 'vnlf_lang')) ?? 'vi'
 }

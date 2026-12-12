@@ -99,7 +99,7 @@ ${alternatives(c, locale, rt)}
 export const login = new Hono<{ Bindings: Env }>()
 
 login.get('/login', (c) => {
-  const locale = pickLocale(c, c.req.query('lang'))
+  const locale = pickLocale(c)
   return loginForm(c, locale, { returnTo: safeReturnTo(c.req.query('return_to')) })
 })
 

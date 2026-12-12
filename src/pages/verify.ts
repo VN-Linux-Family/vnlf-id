@@ -12,7 +12,7 @@ export const verify = new Hono<{ Bindings: Env }>()
 
 // GET only shows a button: mail scanners open links, and must not use them up.
 verify.get('/verify', async (c) => {
-  const locale = pickLocale(c, c.req.query('lang'))
+  const locale = pickLocale(c)
   const token = c.req.query('token') ?? ''
   const check = await peekEmailToken(c.env.DB, token, 'verify')
   if (!check.ok) {

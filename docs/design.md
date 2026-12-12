@@ -106,7 +106,9 @@ Services check access tokens themselves with the JWKS (cached), so they make no 
 
 ## 4. Pages
 
-Server-rendered HTML from the Worker, Vietnamese first and English (`ui_locales`, then `Accept-Language`).
+Server-rendered HTML from the Worker, Vietnamese by default; English when `ui_locales`, a `?lang=` link or the
+footer switch (remembered in a cookie) asks for it. Browsers' `Accept-Language` is not used: many people here run an
+English browser but want Vietnamese pages.
 Plain and calm, VNLF logo, no "AI look" (CaramOS DESIGN.md rules). No JavaScript needed to sign in.
 
 Pages:

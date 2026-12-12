@@ -18,6 +18,16 @@ export function securityHeaders(c: Context) {
   c.header('Cache-Control', 'no-store')
 }
 
+// The same page in the other language. POST pages fall back to the sign-in page.
+function switchHref(c: Context, locale: Locale) {
+  const url = new URL(c.req.url)
+  const path = c.req.method === 'GET' ? url.pathname : '/login'
+  const params = c.req.method === 'GET' ? url.searchParams : new URLSearchParams()
+  params.delete('ui_locales')
+  params.set('lang', locale === 'vi' ? 'en' : 'vi')
+  return `${path}?${params}`
+}
+
 type Body = HtmlEscapedString | Promise<HtmlEscapedString>
 
 export function page(c: Context, opts: { locale: Locale; title: string; body: Body; status?: number }) {
@@ -36,7 +46,7 @@ export function page(c: Context, opts: { locale: Locale; title: string; body: Bo
 <main>
 <a class="brand" href="/account"><img src="/logo.png" alt="" width="40" height="40">${t(opts.locale, 'brand')}</a>
 <div class="card">${opts.body}</div>
-<footer>${t(opts.locale, 'footer')}</footer>
+<footer>${t(opts.locale, 'footer')} · <a href="${switchHref(c, opts.locale)}" lang="${opts.locale === 'vi' ? 'en' : 'vi'}">${t(opts.locale, 'switch')}</a></footer>
 </main>
 </body>
 </html>`,

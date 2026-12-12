@@ -48,7 +48,7 @@ ${error ? notice('error', error) : ''}
 
 export const reset = new Hono<{ Bindings: Env }>()
 
-reset.get('/forgot', (c) => forgotForm(c, pickLocale(c, c.req.query('lang')), {}))
+reset.get('/forgot', (c) => forgotForm(c, pickLocale(c), {}))
 
 // Same answer whether or not the account exists.
 reset.post('/forgot', async (c) => {
@@ -67,7 +67,7 @@ reset.post('/forgot', async (c) => {
 })
 
 reset.get('/reset', async (c) => {
-  const locale = pickLocale(c, c.req.query('lang'))
+  const locale = pickLocale(c)
   const token = c.req.query('token') ?? ''
   const check = await peekEmailToken(c.env.DB, token, 'reset')
   if (!check.ok) return forgotForm(c, locale, { error: tokenProblem(locale, check.reason), status: 400 })

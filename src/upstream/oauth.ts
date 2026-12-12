@@ -45,7 +45,7 @@ export const upstream = new Hono<{ Bindings: Env }>()
 upstream.get('/login/:provider', async (c) => {
   const provider = providerOf(c)
   if (!provider) return c.notFound()
-  const locale = pickLocale(c, c.req.query('lang'))
+  const locale = pickLocale(c)
   let link: string | undefined
   if (c.req.query('link')) {
     const me = await currentUser(c)

@@ -26,7 +26,7 @@ describe('signing keys', () => {
   })
 
   it('a token signed by an unknown kid is refused', async () => {
-    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
+    const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair
     const other = { ...(await crypto.subtle.exportKey('jwk', pair.privateKey)), kid: 'other', alg: 'ES256' }
     const token = await signJwt({ ...env, SIGNING_KEYS: JSON.stringify([other]) }, { sub: 'u1', aud: 'apps-site' }, 60)
     expect(await verifyJwt(env, token, 'apps-site')).toBeNull()

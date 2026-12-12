@@ -130,3 +130,18 @@ describe('merged accounts', () => {
     expect((await new Browser().post('/login', { identifier: user.email, password: 'mat-khau-vnlf-1' })).status).toBe(200)
   })
 })
+
+describe('account page', () => {
+  it('an unconfirmed account can ask for a new confirmation link, once per 5 minutes', async () => {
+    const user = await makeUser({ password: 'mat-khau-123' })
+    const b = new Browser()
+    await b.post('/login', { identifier: user.email, password: 'mat-khau-123' })
+    expect(await (await b.get('/account')).text()).toContain('Gửi lại liên kết xác nhận')
+    const res = await b.post('/account/resend-verify', {})
+    expect(res.status).toBe(200)
+    expect(await res.text()).toContain('Đã gửi')
+    expect(outbound.sent.map((m) => m.to)).toEqual([user.email])
+    await b.post('/account/resend-verify', {})
+    expect(outbound.sent).toHaveLength(1)
+  })
+})

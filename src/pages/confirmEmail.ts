@@ -42,7 +42,7 @@ async function sameBrowser(c: C, browserHash: string | null): Promise<boolean> {
 export const confirmEmail = new Hono<{ Bindings: Env }>()
 
 confirmEmail.get('/confirm-email', async (c) => {
-  const locale = pickLocale(c, c.req.query('lang'))
+  const locale = pickLocale(c)
   const token = c.req.query('token') ?? ''
   const check = await peekEmailToken(c.env.DB, token, 'confirm')
   const title = t(locale, 'confirm.title')

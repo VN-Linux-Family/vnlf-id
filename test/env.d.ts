@@ -1,5 +1,8 @@
+type VnlfEnv = import('../src/env').Env
+type D1Migrations = import('cloudflare:test').D1Migration[]
+
 declare namespace Cloudflare {
-  interface Env extends import('../src/env').Env {
-    TEST_MIGRATIONS: import('cloudflare:test').D1Migration[]
+  interface Env extends VnlfEnv {
+    TEST_MIGRATIONS: D1Migrations
   }
 }

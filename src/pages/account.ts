@@ -8,6 +8,7 @@ import type { User } from '../store/users'
 import { providers } from '../upstream/oauth'
 import { hidden, html, notice, page } from './layout'
 import { field } from './login'
+import { sendVerifyLink } from './register'
 
 type C = Context<{ Bindings: Env }>
 
@@ -17,7 +18,7 @@ async function ways(db: D1Database, userId: string) {
   return { passwords: creds?.n ?? 0, identities: results }
 }
 
-async function accountPage(c: C, locale: Locale, user: User, error?: string, status?: number) {
+async function accountPage(c: C, locale: Locale, user: User, error?: string, status?: number, info?: string) {
   const { passwords, identities } = await ways(c.env.DB, user.id)
   const token = csrfToken(c)
   const linked = new Set(identities.map((i) => i.provider))
@@ -27,11 +28,12 @@ async function accountPage(c: C, locale: Locale, user: User, error?: string, sta
     status,
     title: t(locale, 'account.title'),
     body: html`<h1>${t(locale, 'account.title')}</h1>
-${error ? notice('error', error) : ''}
+${error ? notice('error', error) : ''}${info ? notice('ok', info) : ''}
 <dl>
 <dt>${t(locale, 'account.name')}</dt><dd>${user.display_name}</dd>
 ${user.username ? html`<dt>${t(locale, 'account.username')}</dt><dd>${user.username}</dd>` : ''}
-<dt>${t(locale, 'account.email')}</dt><dd>${user.email} (${t(locale, user.email_verified ? 'account.verified' : 'account.unverified')})</dd>
+<dt>${t(locale, 'account.email')}</dt><dd>${user.email} (${t(locale, user.email_verified ? 'account.verified' : 'account.unverified')})
+${user.email_verified ? '' : html`<form method="post" action="/account/resend-verify">${hidden('csrf', token)}${hidden('lang', locale)}<button type="submit" class="plain small">${t(locale, 'account.resend')}</button></form>`}</dd>
 <dt>${t(locale, 'account.ways')}</dt>
 ${passwords ? html`<dd>${t(locale, 'account.password')}</dd>` : ''}
 ${identities.map((i) => {
@@ -51,7 +53,17 @@ export const account = new Hono<{ Bindings: Env }>()
 account.get('/account', async (c) => {
   const me = await currentUser(c)
   if (!me) return c.redirect(`/login?return_to=${encodeURIComponent('/account')}`, 302)
-  return accountPage(c, pickLocale(c, c.req.query('lang')), me.user)
+  return accountPage(c, pickLocale(c), me.user)
+})
+
+account.post('/account/resend-verify', async (c) => {
+  const me = await currentUser(c)
+  if (!me) return c.redirect(`/login?return_to=${encodeURIComponent('/account')}`, 302)
+  const form = await c.req.parseBody()
+  const locale = pickLocale(c, field(form, 'lang', 8))
+  if (!checkCsrf(c, form.csrf)) return accountPage(c, locale, me.user, t(locale, 'csrf'), 403)
+  if (!me.user.email_verified) await sendVerifyLink(c, locale, me.user)
+  return accountPage(c, locale, me.user, undefined, 200, t(locale, 'account.resent', { email: me.user.email }))
 })
 
 account.post('/account/unlink', async (c) => {
@@ -79,7 +91,7 @@ account.get('/logout', async (c) => {
     if (state) url.searchParams.set('state', state)
     return c.redirect(url.toString(), 302)
   }
-  const locale = pickLocale(c, c.req.query('lang'))
+  const locale = pickLocale(c)
   return page(c, {
     locale,
     title: t(locale, 'signedout.title'),
