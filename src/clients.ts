@@ -12,6 +12,9 @@ export type Client = {
   // The service whose old user id this client gets as legacy_id (design §2.1: each service finds
   // its own row). App Center talks to the apps API, so it gets the apps id.
   legacySource?: 'apps' | 'vnlf'
+  // May trade a password for tokens itself (OAuth password grant): only the App Center, whose own window asks
+  // for it (owner, 2026-12-12). Google and Discord still go through the browser.
+  passwordGrant?: boolean
   // What the sign-in page calls the app ("Đăng nhập để tiếp tục vào …").
   name: { vi: string; en: string }
 }
@@ -33,6 +36,7 @@ export function clients(env: Pick<Env, 'DEV_CLIENTS'>): Client[] {
       kind: 'public',
       redirects: [],
       loopback: true,
+      passwordGrant: true,
       postLogout: [],
       legacySource: 'apps',
       name: { vi: 'App Center trên CaramOS', en: 'the App Center on CaramOS' },
