@@ -1,0 +1,168 @@
+# VNLF ID: one account for every VNLF service
+
+Status: design, 2026-12-12. Owner decisions: memory `vnlf-sso-plan.md` (12/12).
+
+## 1. Why
+
+Two account systems grew apart:
+
+| | VNLF Social (vietnamlinuxfamily.net) | Apps site (apps.vietnamlinuxfamily.net) |
+|---|---|---|
+| Stack | Elysia + Postgres on the owner's machine (Cloudflare Tunnel) | Hono Worker + D1 (Cloudflare) |
+| Sign-in | email or username + password (argon2id, `Bun.password`), Google OIDC, Discord | email + password (PBKDF2-SHA256, 100 000 rounds, hex salt and hash) |
+| Email verified | never asked | asked before suggesting or backing up |
+| Session | opaque token, host-only cookie `vnlf_session` | 7-day HS256 JWT (Bearer) |
+
+The CaramOS App Center now signs in to the apps site (suggest an app, online backups). Shipping that would give
+people a third place to make an account. VNLF Social costs money to run and may go offline one day; Cloudflare's free
+quota does not. So (owner, 12/12):
+
+- **VNLF ID** is a new service at `https://id.vietnamlinuxfamily.net`: a Cloudflare Worker with its own D1 database.
+- It holds the one list of accounts, made by merging both lists.
+- Every service signs in through it with OpenID Connect: the apps site, the App Center, VNLF Social.
+- It must keep working when VNLF Social is gone.
+
+## 2. Accounts
+
+One row per person, keyed by a new id (`sub`, a UUID). A person signs in with any of:
+
+- **Email or username + password.** Usernames come from VNLF Social and stay unique.
+- **Google:** OIDC, `email_verified` must be true.
+- **Discord:** OAuth2, `identify email` scopes.
+
+Each service keeps its own roles, bans and data. VNLF ID only says who the person is.
+
+### 2.1 Merging the two lists (one-time import)
+
+Emails are trimmed and lowercased on both sides, the rule both sites already use. For each email:
+
+- Apps user only: the account, its PBKDF2 credential as is, `email_verified` as the apps site had it.
+- VNLF user only: the account, its argon2id hash as a **legacy credential**, its Google/Discord links,
+  `email_verified` = true only if a Google link has this email.
+- Both:
+  - one account with the credentials and links of both;
+  - **a VNLF password or Discord link on a merged account works only after the email is confirmed in VNLF ID**
+    (`needs_email_check`), unless a Google link with this email proves the VNLF side.
+  - Reason: VNLF Social never checked emails. Someone could have registered there with another person's address,
+    then reach that person's apps-site account through the merge.
+- VNLF users waiting for deletion (`PENDING_DELETION`) are not imported.
+- Both sides keep a map from their old ids to `sub` (`legacy_ids`), so each service finds its own user row.
+
+### 2.2 Legacy passwords
+
+argon2id with 64 MiB per check does not fit the Workers free plan (10 ms CPU, 128 MB). So:
+
+- The first sign-in with a legacy password asks VNLF Social to check it:
+  `POST https://vietnamlinuxfamily.net/api/internal/vnlf-id/verify-password`, with a shared secret.
+- If VNLF Social says yes, VNLF ID stores a PBKDF2 credential and deletes the legacy hash.
+- If VNLF Social cannot be reached, the page says the old password must be reset, and offers the reset email,
+  Google and Discord.
+
+### 2.3 New accounts
+
+- Registration asks for an email, a display name and a password (at least 8 characters, not the email).
+- A confirmation link is sent. The account can sign in before confirming, but `email_verified` stays false until
+  the link is used.
+- Services decide what needs a confirmed email; the apps site already does.
+
+## 3. OpenID Connect surface
+
+| Endpoint | Notes |
+|---|---|
+| `GET /.well-known/openid-configuration` | discovery |
+| `GET /jwks.json` | ES256 public keys: the current key and, during a rotation, the previous one |
+| `GET /authorize` | `response_type=code` only. PKCE `S256` required for every client. `state` passed back, `nonce` into the id token, `prompt=login` honoured, `ui_locales` vi/en. Signed out: the sign-in page first. First-party clients: no consent page. |
+| `POST /token` | `authorization_code` and `refresh_token` grants. Confidential clients use `client_secret_basic` or `client_secret_post`; the public client uses PKCE only. |
+| `GET /userinfo` | Bearer access token |
+| `POST /revoke` | refresh tokens (RFC 7009) |
+| `GET /logout` | ends the VNLF ID session; `post_logout_redirect_uri` must be registered for the client |
+
+### 3.1 Tokens
+
+| Token | Form | Lifetime |
+|---|---|---|
+| Authorization code | opaque, hashed in D1, single use | 60 s |
+| Access token | ES256 JWT: `iss`, `sub`, `aud`=client id, `exp`, `iat`, `scope`, `email`, `email_verified` | 15 min |
+| ID token | ES256 JWT: `iss`, `sub`, `aud`, `exp`, `iat`, `nonce`, `auth_time`, `email`, `email_verified`, `name`, `preferred_username` | 15 min |
+| Refresh token | opaque, hashed. A new one is issued at each use; reusing an old one revokes the whole chain. Only with scope `offline_access`. | 30 days from the last use |
+| VNLF ID session | cookie `vnlf_id`, host-only, `HttpOnly; Secure; SameSite=Lax`, opaque, hashed | 30 days |
+
+Services check access tokens themselves with the JWKS (cached), so they make no call per request.
+
+### 3.2 Clients (in code, not in the database)
+
+| client_id | Kind | Redirect URIs |
+|---|---|---|
+| `apps-site` | confidential | `https://apps-api.vietnamlinuxfamily.net/api/auth/vnlf/callback` |
+| `caramos-app-center` | public, native | `http://127.0.0.1:{any port}/callback` (RFC 8252 loopback) |
+| `vnlf-social` | confidential | `https://vietnamlinuxfamily.net/api/v1/auth/vnlf/callback` |
+| `dev` | confidential, only when `DEV_CLIENTS=1` | `http://127.0.0.1:{any port}/callback`, `http://localhost:{any port}/callback` |
+
+## 4. Pages
+
+Server-rendered HTML from the Worker, Vietnamese first and English (`ui_locales`, then `Accept-Language`).
+Plain and calm, VNLF logo, no "AI look" (CaramOS DESIGN.md rules). No JavaScript needed to sign in.
+
+Pages:
+- `/login`: email or username, password; Google and Discord buttons; links to register and forgot.
+- `/register`
+- `/verify?token=`: confirms the email.
+- `/forgot`, `/reset?token=`
+- `/confirm-email`: the step for `needs_email_check`.
+- `/account`: name, linked Google/Discord, sign out everywhere.
+
+## 5. Security requirements
+
+- **Sign-in rules:**
+  - PKCE S256 on every authorization request; `plain` refused.
+  - Exact redirect URI match. The loopback rule matches scheme, host `127.0.0.1`, path `/callback`, and any port.
+- **Abuse limits and data:**
+  - CSRF token on every form (double-submit, bound to a pre-session cookie).
+  - Rate limits in KV:
+    - 10 failed sign-ins per 15 minutes per account and per IP;
+    - 5 registrations per hour per IP;
+    - one email per 5 minutes per account and purpose.
+  - Secrets compared in constant time.
+  - Tokens and codes stored only as SHA-256.
+  - Passwords never logged.
+  - No account enumeration: forgot-password always answers the same way, and sign-in errors are generic.
+- **Browser headers:**
+  - `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; form-action 'self' https:`
+    (the form-action list includes the registered redirect hosts).
+  - `Referrer-Policy: no-referrer` on pages that carry tokens.
+- **Signing keys:**
+  - The private key is a Worker secret (JWK) and never leaves it.
+  - Rotation: add a new key, publish both, sign with the new one, drop the old one after 15 minutes.
+
+## 6. Running it
+
+- **Cloudflare resources:**
+  - Worker `vnlf-id` on the custom domain `id.vietnamlinuxfamily.net`;
+  - D1 `vnlf-id-db`;
+  - KV `vnlf-id-limits`;
+  - R2 bucket `vnlf-id-backups` (private).
+- **Secrets:** `SIGNING_KEYS` (JSON list of private JWKs, newest first), `RESEND_API_KEY`, `GOOGLE_CLIENT_ID`,
+  `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `CLIENT_SECRETS` (JSON: client id to secret),
+  `LEGACY_VERIFY_SECRET`, `IP_HASH_SALT`.
+- **Email:** Resend, from `VNLF <noreply@vietnamlinuxfamily.net>`, as the apps site.
+- **Backups:**
+  - D1 Time Travel covers the last days.
+  - A daily cron writes every table as JSON to R2 and keeps 30 days.
+  - The backup holds password hashes, so the bucket is private.
+- **Quota:** a sign-in is a few D1 reads and writes; well inside the free plan for this community's size.
+
+## 7. Phases (one plan each)
+
+- **A. VNLF ID core:** the service, pages, OIDC, Google/Discord, the import tool, backups, deployment.
+  The legacy check calls VNLF Social and handles "unreachable" (part D adds the endpoint).
+- **B. Apps site:**
+  - "Đăng nhập bằng tài khoản VNLF": the backend is a confidential client, maps `sub` to its user row, and
+    issues its JWT as today.
+  - The API also accepts VNLF ID access tokens for `caramos-app-center`.
+  - Its own registration closes.
+- **C. App Center:** sign-in opens the browser (loopback + PKCE). It keeps the refresh token (0600) and calls the
+  apps API with VNLF ID access tokens. The email/password dialog goes. Then the App Center release.
+- **D. VNLF Social:**
+  - it gets the verify-password endpoint and becomes a confidential client mapping `sub` through `legacy_ids`;
+  - its own password, Google and Discord sign-in move to VNLF ID;
+  - deployed by me (owner allowed, 12/12).
