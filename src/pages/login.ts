@@ -74,14 +74,14 @@ export async function failureKeys(c: C, identifier: string): Promise<[string, st
 
 // Counted before the check, so parallel guesses are cut off at the limit (and never reach VNLF Social's
 // argon2id); a right password takes its count back with forgiveTries.
-export async function countTry(c: C, keys: [string, string]): Promise<boolean> {
-  const tries = Math.max(await bump(c.env, keys[0], FAILURE_WINDOW), await bump(c.env, keys[1], FAILURE_WINDOW))
+export async function countTry(c: C, keys: string[]): Promise<boolean> {
+  let tries = 0
+  for (const key of keys) tries = Math.max(tries, await bump(c.env, key, FAILURE_WINDOW))
   return tries <= MAX_FAILURES
 }
 
-export async function forgiveTries(c: C, keys: [string, string]) {
-  await undo(c.env, keys[0])
-  await undo(c.env, keys[1])
+export async function forgiveTries(c: C, keys: string[]) {
+  for (const key of keys) await undo(c.env, key)
 }
 
 function alternatives(c: C, locale: Locale, rt: string) {
