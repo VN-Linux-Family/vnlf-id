@@ -6,8 +6,9 @@ import { type Locale, pickLocale, t } from '../lib/i18n'
 import { askEmailCheck } from '../pages/confirmEmail'
 import { html, notice, page } from '../pages/layout'
 import { loginForm, safeReturnTo } from '../pages/login'
-import { currentUser, sessionHash, startSession } from '../store/sessions'
-import { createUser, findById, findByEmail, findIdentity, linkIdentity } from '../store/users'
+import { backchannelLogout } from '../oidc/backchannel'
+import { currentUser, sessionHash, signOutEverywhere, startSession } from '../store/sessions'
+import { createUser, findById, findByEmail, findIdentity, linkIdentity, markEmailVerified } from '../store/users'
 import { discordProvider } from './discord'
 import { googleProvider } from './google'
 import type { Provider } from './provider'
@@ -127,17 +128,33 @@ upstream.get('/callback/:provider', async (c) => {
     return c.redirect(returnTo, 302)
   }
 
-  // A new link. Only a provider-confirmed email matching a confirmed account links by itself: an
-  // unconfirmed account may have been registered by someone else with this address.
+  // A new link. A provider-confirmed email proves the mailbox, so it signs in to the account with that
+  // email and links it (owner 2026-12-12: "google thì cứ vào"). An unconfirmed email from the provider
+  // proves nothing, so that one still asks to sign in first.
   const sameEmail = profile.email ? await findByEmail(c.env.DB, profile.email) : null
   if (sameEmail) {
-    if (!profile.emailVerified || !sameEmail.email_verified || sameEmail.status !== 'active') {
+    if (!profile.emailVerified || sameEmail.status !== 'active') {
       return fail('up.signin_first', 409, { email: sameEmail.email })
     }
     try {
       await linkIdentity(c.env.DB, { provider: provider.key, provider_user_id: profile.id, user_id: sameEmail.id, email: profile.email })
     } catch {
       return fail('up.signin_first', 409, { email: sameEmail.email })
+    }
+    // An unconfirmed account may have been registered by someone else with this address: the mailbox
+    // owner now takes it. Its email counts as confirmed, every earlier session ends (here and, through
+    // back-channel logout, on VNLF Social), and its password and other links need one email check
+    // before they work again, so only the mailbox owner can keep using them.
+    if (!sameEmail.email_verified) {
+      await c.env.DB.batch([
+        c.env.DB.prepare('UPDATE credentials SET needs_email_check = 1 WHERE user_id = ?').bind(sameEmail.id),
+        c.env.DB
+          .prepare('UPDATE identities SET needs_email_check = 1 WHERE user_id = ? AND NOT (provider = ? AND provider_user_id = ?)')
+          .bind(sameEmail.id, provider.key, profile.id),
+      ])
+      await markEmailVerified(c.env.DB, sameEmail.id)
+      await signOutEverywhere(c.env.DB, sameEmail.id)
+      await backchannelLogout(c, sameEmail.id, 'signout')
     }
     await startSession(c, sameEmail.id)
     return c.redirect(returnTo, 302)

@@ -61,7 +61,12 @@ Emails are trimmed and lowercased on both sides, the rule both sites already use
 - The same worry applies to accounts made in VNLF ID: someone may register another person's address before
   its owner does. So:
   - the registration link confirms the email only for someone signed in to that account;
-  - Google or Discord can be linked only once the email is confirmed;
+  - Google or Discord can be linked from the account page only once the email is confirmed;
+  - signing in with Google or Discord whose email the provider has confirmed goes into the account with that
+    email and links it, with no password asked first (owner 2026-12-12). If that account's email was not
+    confirmed yet, the provider's proof confirms it, every earlier session ends (back-channel logout too),
+    and its password and other links need one email check before they work again. A provider email that is
+    not confirmed still asks to sign in with the password first;
   - a password reset (which proves the mailbox) removes the links of an account nobody had confirmed, and
     signs out every browser and app.
 - Both sides keep a map from their old ids to `sub` (`legacy_ids`), so each service finds its own user row.

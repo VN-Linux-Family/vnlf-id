@@ -52,13 +52,39 @@ describe('Google and Discord', () => {
     expect((await b.get('/account')).status).toBe(200)
   })
 
-  it('google with the email of an unconfirmed account makes no link and asks to sign in first', async () => {
-    await makeUser({ email: 'not-yet@example.com' })
+  it('google with the email of an unconfirmed account signs in, links and confirms it (owner 12/12)', async () => {
+    const user = await makeUser({ email: 'not-yet@example.com', password: 'mat-khau-cu-1' })
+    // Whoever registered the address first may still be signed in: Google proving the mailbox ends that.
+    const earlier = new Browser()
+    expect((await earlier.post('/login', { identifier: user.email, password: 'mat-khau-cu-1' })).status).toBe(302)
     google({ id: 'g-2', email: 'not-yet@example.com' })
-    const res = await signInWith(new Browser(), 'google')
-    expect(res.status).toBe(409)
-    expect(await res.text()).toContain('Đăng nhập bằng mật khẩu trước')
-    expect(await findIdentity(env.DB, 'google', 'g-2')).toBeNull()
+    const b = new Browser()
+    const res = await signInWith(b, 'google')
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toBe('/account')
+    expect((await b.get('/account')).status).toBe(200)
+    expect((await findIdentity(env.DB, 'google', 'g-2'))?.user_id).toBe(user.id)
+    expect((await findByEmail(env.DB, user.email))?.email_verified).toBe(true)
+    expect((await earlier.get('/account')).status).toBe(302)
+    expect(outbound.requests.some((r) => r.url.endsWith('/api/v1/auth/vnlf/backchannel-logout'))).toBe(true)
+  })
+
+  it('after that the old password still works, once the mailbox confirms it', async () => {
+    const user = await makeUser({ email: 'not-yet-2@example.com', password: 'mat-khau-cu-1' })
+    google({ id: 'g-12', email: user.email })
+    expect((await signInWith(new Browser(), 'google')).status).toBe(302)
+    const res = await new Browser().post('/login', { identifier: user.email, password: 'mat-khau-cu-1' })
+    expect(res.status).toBe(200)
+    expect(res.headers.getSetCookie().some((l) => l.startsWith('__Host-vnlf_id='))).toBe(false)
+    expect(outbound.sent.map((m) => m.to)).toEqual([user.email])
+  })
+
+  it('discord with a verified email of an unconfirmed account signs in too', async () => {
+    const user = await makeUser({ email: 'dc-new@example.com' })
+    discord({ id: 'd-12', email: 'dc-new@example.com', verified: true })
+    const res = await signInWith(new Browser(), 'discord')
+    expect(res.status).toBe(302)
+    expect((await findIdentity(env.DB, 'discord', 'd-12'))?.user_id).toBe(user.id)
   })
 
   it('discord with an unverified email makes no link and asks to sign in', async () => {
