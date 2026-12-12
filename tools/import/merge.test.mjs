@@ -100,7 +100,6 @@ test('apps first, VNLF later: the unconfirmed apps password already here needs t
   const flag = sql.indexOf("UPDATE credentials SET needs_email_check = 1 WHERE user_id = 'u-lan';")
   assert.ok(flag > 0)
   assert.ok(flag < sql.indexOf('INSERT OR IGNORE INTO credentials'))
-  assert.ok(flag < sql.indexOf("UPDATE users SET email_verified = 1 WHERE id = 'u-lan';"))
   assert.match(sql, /UPDATE identities SET needs_email_check = 1 WHERE user_id = 'u-lan';/)
 })
 
@@ -109,7 +108,20 @@ test('a VNLF ID registrant with an unconfirmed address: a confirmed apps user me
   const out = merge({ apps: [apps()], vnlf: [], vnlfLinks: [], existing, newId: ids })
   assert.deepEqual(out.flagExisting, ['u-reg'])
   assert.deepEqual(out.credentials.map((c) => [c.user_id, c.source, c.needs_email_check]), [['u-reg', 'apps', 0]])
-  assert.deepEqual(out.verifiedUpdates, ['u-reg'])
+  // The apps proof belongs to the apps password, not to the registrant's own ways: no email_verified lift.
+  assert.deepEqual(out.mergedInto, ['u-reg'])
+  assert.doesNotMatch(toSql(out), /UPDATE users SET email_verified = 1 WHERE id = 'u-reg'/)
+})
+
+test('a flagged account loses its sessions and refresh tokens before anything merges in', () => {
+  const existing = { byEmail: { 'lan@example.com': 'u-reg' }, unconfirmed: ['u-reg'], legacy: {}, usernames: [] }
+  const sql = toSql(merge({ apps: [apps()], vnlf: [vnlf()], vnlfLinks: [], existing, newId: ids }))
+  const firstInsert = sql.indexOf('INSERT OR IGNORE')
+  for (const line of ["DELETE FROM sessions WHERE user_id = 'u-reg';", "UPDATE refresh_tokens SET revoked = 1 WHERE user_id = 'u-reg';"]) {
+    const at = sql.indexOf(line)
+    assert.ok(at > 0, line)
+    assert.ok(at < firstInsert, line)
+  }
 })
 
 test('a confirmed account already here keeps its own ways', () => {

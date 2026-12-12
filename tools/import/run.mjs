@@ -50,7 +50,7 @@ console.log(
       new_accounts: out.users.length,
       credentials: count(out.credentials, (c) => `${c.source}${c.needs_email_check ? ' (needs email check)' : ''}`),
       identities: count(out.identities, (i) => `${i.provider}${i.needs_email_check ? ' (needs email check)' : ''}`),
-      merged_into_existing: out.usernameUpdates.length + new Set(out.verifiedUpdates).size,
+      merged_into_existing: new Set(out.mergedInto).size,
       existing_ways_flagged: out.flagExisting.length,
       skipped: count(out.skipped, (s) => s.reason.replace(/:.*/, '')),
       wrote: args.out,
