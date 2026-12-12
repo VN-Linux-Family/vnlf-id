@@ -20,6 +20,21 @@ test('apps only keeps the hash and the verified flag', () => {
   assert.deepEqual(out.legacy, [{ source: 'apps', legacy_id: 'a1', user_id: out.users[0].id }])
 })
 
+test('an apps row with no password gets no credential but keeps its account and legacy id', () => {
+  const out = merge({ apps: [apps({ password_hash: '', salt: '' })], vnlf: [], vnlfLinks: [], existing: empty, newId: ids })
+  assert.equal(out.users.length, 1)
+  assert.equal(out.credentials.length, 0)
+  assert.deepEqual(out.legacy, [{ source: 'apps', legacy_id: 'a1', user_id: out.users[0].id }])
+})
+
+test('a vnlf row with no password gets no credential', () => {
+  for (const hash of ['', null]) {
+    const out = merge({ apps: [], vnlf: [vnlf({ password_hash: hash })], vnlfLinks: [], existing: empty, newId: ids })
+    assert.equal(out.users.length, 1)
+    assert.equal(out.credentials.length, 0)
+  }
+})
+
 test('vnlf only gets a legacy credential and its links; verified only with google of the same email', () => {
   const plain = merge({ apps: [], vnlf: [vnlf()], vnlfLinks: [{ provider: 'DISCORD', provider_user_id: 'd1', user_id: 'v1', email: 'x@example.com' }], existing: empty, newId: ids })
   assert.equal(plain.users[0].email_verified, 0)
