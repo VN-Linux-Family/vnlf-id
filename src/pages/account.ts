@@ -22,68 +22,83 @@ async function ways(db: D1Database, userId: string) {
 
 type Section = 'name' | 'password' | 'delete'
 
-// The forms under the details: each opens by itself; the one that just failed stays open.
-function editForms(locale: Locale, token: string, user: User, passwords: number, open?: Section) {
-  const o = (s: Section) => (open === s ? ' open' : '')
-  const common = html`${hidden('csrf', token)}${hidden('lang', locale)}`
-  return html`<details${o('name')}><summary>${t(locale, 'account.edit_name')}</summary>
-<form method="post" action="/account/name">${common}
-<label for="display_name">${t(locale, 'account.new_name')}</label>
-<input type="text" id="display_name" name="display_name" value="${user.display_name}" autocomplete="name" maxlength="64" required>
-<button type="submit">${t(locale, 'account.save_name')}</button></form></details>
-${passwords
-  ? html`<details${o('password')}><summary>${t(locale, 'account.edit_password')}</summary>
-<form method="post" action="/account/password">${common}
-<label for="current">${t(locale, 'account.current_password')}</label>
-<input type="password" id="current" name="current" autocomplete="current-password" required>
-<label for="password">${t(locale, 'account.new_password')}</label>
-<input type="password" id="password" name="password" autocomplete="new-password" minlength="8" required>
-<button type="submit">${t(locale, 'account.edit_password')}</button>
-<p class="hint">${t(locale, 'account.password_hint')}</p></form></details>`
-  : html`<details${o('password')}><summary>${t(locale, 'account.set_password')}</summary>
-<p class="hint">${t(locale, 'account.no_password')}</p>
-<a class="button plain" href="/forgot?lang=${locale}">${t(locale, 'account.no_password_link')}</a></details>`}
-<details class="danger"${o('delete')}><summary>${t(locale, 'account.delete')}</summary>
-<p class="hint">${t(locale, 'account.delete_lead')}</p>
-<form method="post" action="/account/delete">${common}
-<label for="confirm_email">${t(locale, 'account.delete_email')}</label>
-<input type="email" id="confirm_email" name="email" autocomplete="off" required>
-${passwords
-  ? html`<label for="delete_password">${t(locale, 'account.current_password')}</label>
-<input type="password" id="delete_password" name="password" autocomplete="current-password" required>`
-  : ''}
-<button type="submit" class="danger">${t(locale, 'account.delete_button')}</button></form></details>`
+// One settings row: a title, a line under it, and what can be done on the right.
+function rowText(title: string, sub: string) {
+  return html`<span class="text"><span class="title">${title}</span><span class="sub">${sub}</span></span>`
 }
 
 async function accountPage(c: C, locale: Locale, user: User, error?: string, status?: number, info?: string, open?: Section) {
   const { passwords, identities } = await ways(c.env.DB, user.id)
   const token = csrfToken(c)
-  const linked = new Set(identities.map((i) => i.provider))
+  const l = locale
+  const o = (s: Section) => (open === s ? ' open' : '')
+  const common = html`${hidden('csrf', token)}${hidden('lang', l)}`
   const ready = providers(c.env).filter((p) => p.configured)
+  // Every provider that can be linked, and any linked one even if it is switched off now.
+  const shown: { key: string; label: string }[] = ready.map((p) => ({ key: p.key, label: p.label }))
+  for (const i of identities) if (!shown.some((p) => p.key === i.provider)) shown.push({ key: i.provider, label: i.provider })
+  const initial = ([...user.display_name.trim()][0] ?? '?').toUpperCase()
+
+  const nameRow = html`<details class="row"${o('name')}><summary>${rowText(t(l, 'account.name'), user.display_name)}<span class="act">${t(l, 'account.change')}</span></summary>
+<form class="edit" method="post" action="/account/name">${common}
+<label for="display_name">${t(l, 'account.new_name')}</label>
+<input type="text" id="display_name" name="display_name" value="${user.display_name}" autocomplete="name" maxlength="64" required>
+<button type="submit">${t(l, 'account.save_name')}</button></form></details>`
+
+  const emailRow = html`<div class="row">${rowText(t(l, 'account.email'), user.email)}${
+    user.email_verified
+      ? html`<span class="state ok">${t(l, 'account.verified')}</span>`
+      : html`<form method="post" action="/account/resend-verify" class="row-form">${common}<span class="state warn">${t(l, 'account.unverified')}</span><button type="submit" class="plain small">${t(l, 'account.resend')}</button></form>`
+  }</div>`
+
+  const passwordRow = passwords
+    ? html`<details class="row"${o('password')}><summary>${rowText(t(l, 'account.password'), t(l, 'account.password_set'))}<span class="act">${t(l, 'account.change')}</span></summary>
+<form class="edit" method="post" action="/account/password">${common}
+<label for="current">${t(l, 'account.current_password')}</label>
+<input type="password" id="current" name="current" autocomplete="current-password" required>
+<label for="password">${t(l, 'account.new_password')}</label>
+<input type="password" id="password" name="password" autocomplete="new-password" minlength="8" required>
+<p class="hint">${t(l, 'account.password_hint')}</p>
+<button type="submit">${t(l, 'account.edit_password')}</button></form></details>`
+    : html`<details class="row"${o('password')}><summary>${rowText(t(l, 'account.password'), t(l, 'account.password_none'))}<span class="act">${t(l, 'account.set_password')}</span></summary>
+<div class="edit"><p class="hint">${t(l, 'account.no_password')}</p>
+<a class="button plain" href="/forgot?lang=${l}">${t(l, 'account.no_password_link')}</a></div></details>`
+
+  const providerRows = shown.map((p) => {
+    const linked = identities.find((i) => i.provider === p.key)
+    const icon = html`<img class="row-icon" src="/icons/${p.key}.svg" alt="" width="24" height="24">`
+    if (linked) {
+      return html`<form method="post" action="/account/unlink" class="row">${common}${hidden('provider', p.key)}${icon}${rowText(p.label, linked.email ?? t(l, 'account.linked_as'))}<button type="submit" class="plain small">${t(l, 'account.unlink')}</button></form>`
+    }
+    return html`<div class="row">${icon}${rowText(p.label, t(l, 'account.not_linked'))}<a class="button plain small" href="/login/${p.key}?link=1&amp;lang=${l}">${t(l, 'account.link', { provider: p.label })}</a></div>`
+  })
+
+  const deleteRow = html`<details class="row danger"${o('delete')}><summary>${rowText(t(l, 'account.delete'), t(l, 'account.delete_sub'))}<span class="act" aria-hidden="true"></span></summary>
+<div class="edit"><p class="hint">${t(l, 'account.delete_lead')}</p>
+<form method="post" action="/account/delete">${common}
+<label for="confirm_email">${t(l, 'account.delete_email')}</label>
+<input type="email" id="confirm_email" name="email" autocomplete="off" required>
+${passwords
+  ? html`<label for="delete_password">${t(l, 'account.current_password')}</label>
+<input type="password" id="delete_password" name="password" autocomplete="current-password" required>`
+  : ''}
+<button type="submit" class="danger">${t(l, 'account.delete_button')}</button></form></div></details>`
+
   return page(c, {
-    locale,
+    locale: l,
     status,
-    title: t(locale, 'account.title'),
-    body: html`<h1>${t(locale, 'account.title')}</h1>
+    shell: 'settings',
+    title: t(l, 'account.title'),
+    body: html`<div class="profile"><span class="avatar" aria-hidden="true">${initial}</span><div><h1>${user.display_name}</h1><p>${user.email}</p></div></div>
 ${error ? notice('error', error) : ''}${info ? notice('ok', info) : ''}
-<dl>
-<dt>${t(locale, 'account.name')}</dt><dd>${user.display_name}</dd>
-${user.username ? html`<dt>${t(locale, 'account.username')}</dt><dd>${user.username}</dd>` : ''}
-<dt>${t(locale, 'account.email')}</dt><dd>${user.email} (${t(locale, user.email_verified ? 'account.verified' : 'account.unverified')})
-${user.email_verified ? '' : html`<form method="post" action="/account/resend-verify">${hidden('csrf', token)}${hidden('lang', locale)}<button type="submit" class="plain small">${t(locale, 'account.resend')}</button></form>`}</dd>
-<dt>${t(locale, 'account.ways')}</dt>
-${passwords ? html`<dd>${t(locale, 'account.password')}</dd>` : ''}
-${identities.map((i) => {
-  const label = ready.find((p) => p.key === i.provider)?.label ?? i.provider
-  return html`<dd><form method="post" action="/account/unlink" class="inline">${hidden('csrf', token)}${hidden('provider', i.provider)}${hidden('lang', locale)}${label}${i.email ? ` (${i.email})` : ''} <button type="submit" class="plain small">${t(locale, 'account.unlink')}</button></form></dd>`
-})}
-</dl>
-<div class="alt">${ready
-  .filter((p) => !linked.has(p.key))
-  .map((p) => html`<a class="button plain" href="/login/${p.key}?link=1&amp;lang=${locale}">${t(locale, 'account.link', { provider: p.label })}</a>`)}
-<a class="button plain" href="/logout">${t(locale, 'account.signout')}</a></div>
-<form method="post" action="/account/signout-all" class="after">${hidden('csrf', token)}${hidden('lang', locale)}<button type="submit" class="plain small">${t(locale, 'account.signout_all')}</button></form>
-<div class="edits">${editForms(locale, token, user, passwords, open)}</div>`,
+<h2 class="group">${t(l, 'account.group_profile')}</h2>
+<div class="list">${nameRow}${user.username ? html`<div class="row">${rowText(t(l, 'account.username'), user.username)}</div>` : ''}${emailRow}</div>
+<h2 class="group">${t(l, 'account.group_signin')}</h2>
+<div class="list">${passwordRow}${providerRows}</div>
+<h2 class="group">${t(l, 'account.group_sessions')}</h2>
+<div class="list"><div class="row">${rowText(t(l, 'account.this_browser'), t(l, 'account.this_browser_sub'))}<a class="button plain small" href="/logout">${t(l, 'account.signout')}</a></div>
+<form method="post" action="/account/signout-all" class="row">${common}${rowText(t(l, 'account.everywhere'), t(l, 'account.everywhere_sub'))}<button type="submit" class="plain small">${t(l, 'account.signout_all')}</button></form></div>
+<div class="list danger-zone">${deleteRow}</div>`,
   })
 }
 
