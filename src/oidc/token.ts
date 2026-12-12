@@ -83,7 +83,10 @@ export const grants: Record<string, GrantHandler> = {
     if (!asked.includes('openid')) return oauthError(c, 'invalid_scope', 400, 'openid is required')
     const scope = SCOPES.filter((s) => asked.includes(s)).join(' ')
     const identifier = (form.username ?? '').slice(0, 320)
-    const keys = await failureKeys(c, identifier)
+    // A confidential client (VNLF Social's server) sends every user's tries from its one address: only the account's
+    // own counter applies, the client limits each user's address itself.
+    const [account, address] = await failureKeys(c, identifier)
+    const keys = client.kind === 'confidential' ? [account] : [account, address]
     if (!(await countTry(c, keys))) return oauthError(c, 'too_many_attempts', 429)
     const result = await checkPassword(c.env, identifier, (form.password ?? '').slice(0, 1024))
     if (!result.ok) return result.reason === 'unreachable' ? oauthError(c, 'temporarily_unavailable', 503) : oauthError(c, 'invalid_grant')

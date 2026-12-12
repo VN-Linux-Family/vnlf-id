@@ -48,6 +48,8 @@ export function clients(env: Pick<Env, 'DEV_CLIENTS'>): Client[] {
       loopback: false,
       postLogout: ['https://vietnamlinuxfamily.net/'],
       legacySource: 'vnlf',
+      // Its app (Flutter) keeps a password box; the VNLF Social server sends the password on (owner, 2026-12-12).
+      passwordGrant: true,
       name: { vi: 'cộng đồng VNLF', en: 'the VNLF community' },
     },
   ]

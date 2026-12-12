@@ -114,6 +114,51 @@ describe('App Center password sign-in', () => {
   })
 })
 
+// VNLF Social's app (Flutter) keeps its own password box: the VNLF Social server sends the password on, with its
+// client secret (owner, 2026-12-12). Every try then comes from that one server, so only the account's own counter
+// applies here; VNLF Social limits each user's address itself.
+const SOCIAL = `Basic ${btoa('vnlf-social:vnlf-secret')}`
+const socialPassword = (username: string, pw: string, auth = SOCIAL) =>
+  SELF.fetch('https://id.test/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': '10.7.7.7', authorization: auth },
+    body: new URLSearchParams({ grant_type: 'password', username, password: pw, scope: 'openid email profile' }),
+  })
+
+describe('VNLF Social password sign-in', () => {
+  it('gives VNLF Social tokens with its legacy id', async () => {
+    const user = await makeUser({ password: 'mat-khau-123' })
+    await env.DB.prepare("INSERT INTO legacy_ids (user_id, source, legacy_id) VALUES (?, 'vnlf', 'vnlf-77')").bind(user.id).run()
+    const res = await socialPassword(user.email, 'mat-khau-123')
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { id_token: string; refresh_token?: string }
+    expect(body.refresh_token).toBeUndefined()
+    const claims = await verifyJwt(env, body.id_token, 'vnlf-social')
+    expect(claims).toMatchObject({ sub: user.id, aud: 'vnlf-social', legacy_id: 'vnlf-77', email: user.email })
+  })
+
+  it('needs its client secret', async () => {
+    const user = await makeUser({ password: 'mat-khau-123' })
+    const res = await socialPassword(user.email, 'mat-khau-123', `Basic ${btoa('vnlf-social:wrong')}`)
+    expect(res.status).toBe(401)
+  })
+
+  it('wrong passwords for many accounts from the one server do not lock out the others', async () => {
+    for (let i = 0; i < 11; i++) {
+      const other = await makeUser({ password: 'mat-khau-123' })
+      expect((await socialPassword(other.email, 'sai')).status).toBe(400)
+    }
+    const user = await makeUser({ password: 'mat-khau-123' })
+    expect((await socialPassword(user.email, 'mat-khau-123')).status).toBe(200)
+  })
+
+  it('one account still stops at its 11th try', async () => {
+    const user = await makeUser({ password: 'mat-khau-123' })
+    for (let i = 0; i < 10; i++) expect((await socialPassword(user.email, `sai-${i}`)).status).toBe(400)
+    expect((await socialPassword(user.email, 'mat-khau-123')).status).toBe(429)
+  })
+})
+
 describe('provider hint on authorize', () => {
   it('signed out, provider=google goes straight to Google and back', async () => {
     const { challenge } = await pkce()
