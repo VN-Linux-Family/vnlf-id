@@ -21,6 +21,11 @@ app.get('/healthz', async (c) => {
   return c.json({ ok: true, users: row?.n ?? 0 })
 })
 
+// Nothing lives at the bare address; people who type it (mails and apps say "id.vietnamlinuxfamily.net") want their account.
+app.get('/', (c) => {
+  const lang = c.req.query('lang')
+  return c.redirect(lang === 'vi' || lang === 'en' ? `/account?lang=${lang}` : '/account', 302)
+})
 app.route('/', login)
 app.route('/', account)
 app.route('/', register)
