@@ -28,7 +28,7 @@ const apps = args.apps ? rowsOf(args.apps) : []
 const vnlf = args.vnlf ? parseCsv(readFileSync(args.vnlf, 'utf8')).map((r) => nullIfEmpty(r, ['username_normalized'])) : []
 const vnlfLinks = args.links ? parseCsv(readFileSync(args.links, 'utf8')).map((r) => nullIfEmpty(r, ['email'])) : []
 
-const existing = { byEmail: {}, unconfirmed: [], legacy: {}, usernames: [] }
+const existing = { byEmail: {}, unconfirmed: [], legacy: {}, usernames: [], credentials: {} }
 if (args.existing) {
   for (const r of rowsOf(args.existing)) {
     if (r.k === 'user') {
@@ -36,6 +36,7 @@ if (args.existing) {
       if (r.c) existing.usernames.push(r.c)
       if (Number(r.d) !== 1) existing.unconfirmed.push(r.a)
     } else if (r.k === 'legacy') existing.legacy[r.b] = r.a
+    else if (r.k === 'cred') (existing.credentials[r.a] ??= []).push(r.b)
   }
 }
 

@@ -74,7 +74,8 @@ test('pending deletion is skipped', () => {
 })
 
 test('a second run adds only the new vnlf users, and merges one whose email is already here with needs_email_check', () => {
-  const existing = { byEmail: { 'lan@example.com': 'u-lan', 'hoa@example.com': 'u-hoa' }, legacy: { 'vnlf:v1': 'u-lan' }, usernames: ['lananh'] }
+  // v1 came in with its password on the first run.
+  const existing = { byEmail: { 'lan@example.com': 'u-lan', 'hoa@example.com': 'u-hoa' }, legacy: { 'vnlf:v1': 'u-lan' }, usernames: ['lananh'], credentials: { 'u-lan': ['vnlf'] } }
   const out = merge({
     apps: [],
     vnlf: [vnlf(), vnlf({ id: 'v2', email_normalized: 'hoa@example.com', username_normalized: 'hoa' }), vnlf({ id: 'v3', email_normalized: 'minh@example.com', username_normalized: 'minh' })],
@@ -144,4 +145,35 @@ test('a confirmed account already here keeps its own ways', () => {
   const out = merge({ apps: [apps()], vnlf: [vnlf({ id: 'v9', email_normalized: 'lan@example.com', username_normalized: 'x9' })], vnlfLinks: [], existing, newId: ids })
   assert.deepEqual(out.flagExisting, [])
   assert.doesNotMatch(toSql(out), /UPDATE (credentials|identities) SET needs_email_check/)
+})
+
+// A first run without password hashes, then a second run with them: the VNLF users already here get
+// their old password, nothing else is added twice (design §2.1).
+const imported = (over = {}) => ({ byEmail: { 'lan@example.com': 'u1' }, unconfirmed: [], legacy: { 'vnlf:v1': 'u1' }, usernames: ['lananh'], credentials: {}, ...over })
+
+test('a vnlf user imported without a password gets it on a later run, and nothing else twice', () => {
+  const out = merge({ apps: [], vnlf: [vnlf()], vnlfLinks: [{ provider: 'google', provider_user_id: 'g1', user_id: 'v1', email: 'lan@example.com' }], existing: imported(), newId: ids })
+  assert.deepEqual(out.credentials, [{ user_id: 'u1', source: 'vnlf', kind: 'argon2id_legacy', hash: '$argon2id$v=19$m=65536,t=2,p=1$a$b', salt: '', needs_email_check: 0 }])
+  assert.deepEqual([out.users, out.identities, out.legacy, out.usernameUpdates, out.flagExisting], [[], [], [], [], []])
+})
+
+test('a late vnlf password on an account merged with apps needs the email check unless google proves the email', () => {
+  const existing = imported({ legacy: { 'vnlf:v1': 'u1', 'apps:a1': 'u1' }, credentials: { u1: ['apps'] } })
+  const plain = merge({ apps: [], vnlf: [vnlf()], vnlfLinks: [], existing, newId: ids })
+  assert.equal(plain.credentials[0].needs_email_check, 1)
+  const proven = merge({ apps: [], vnlf: [vnlf()], vnlfLinks: [{ provider: 'google', provider_user_id: 'g1', user_id: 'v1', email: 'LAN@example.com' }], existing, newId: ids })
+  assert.equal(proven.credentials[0].needs_email_check, 0)
+})
+
+test('no late vnlf password for an account that set its own password since, or already has one', () => {
+  for (const sources of [['vnlf_id'], ['vnlf']]) {
+    const out = merge({ apps: [], vnlf: [vnlf()], vnlfLinks: [], existing: imported({ credentials: { u1: sources } }), newId: ids })
+    assert.deepEqual(out.credentials, [], sources.join())
+  }
+})
+
+test('no late vnlf password without a hash or for an account pending deletion', () => {
+  for (const row of [vnlf({ password_hash: '' }), vnlf({ password_hash: null }), vnlf({ status: 'PENDING_DELETION' })]) {
+    assert.deepEqual(merge({ apps: [], vnlf: [row], vnlfLinks: [], existing: imported(), newId: ids }).credentials, [])
+  }
 })
