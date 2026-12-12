@@ -1,0 +1,13 @@
+{
+  "name": "vnlf-id",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [{ "pattern": "id.vietnamlinuxfamily.net", "custom_domain": true }],
+  "vars": { "ISSUER": "https://id.vietnamlinuxfamily.net", "VNLF_SOCIAL_URL": "https://vietnamlinuxfamily.net" },
+  "d1_databases": [{ "binding": "DB", "database_name": "vnlf-id-db", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "kv_namespaces": [{ "binding": "LIMITS", "id": "00000000000000000000000000000000" }],
+  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "vnlf-id-backups" }],
+  "triggers": { "crons": ["17 3 * * *"] },
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } }
+}
