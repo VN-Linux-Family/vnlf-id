@@ -15,6 +15,8 @@ export type Client = {
   // May trade a password for tokens itself (OAuth password grant): only the App Center, whose own window asks
   // for it (owner, 2026-12-12). Google and Discord still go through the browser.
   passwordGrant?: boolean
+  // OpenID Connect Back-Channel Logout: told when a password changes, the account goes or it signs out everywhere.
+  backchannelLogout?: string
   // What the sign-in page calls the app ("Đăng nhập để tiếp tục vào …").
   name: { vi: string; en: string }
 }
@@ -50,6 +52,7 @@ export function clients(env: Pick<Env, 'DEV_CLIENTS'>): Client[] {
       legacySource: 'vnlf',
       // Its app (Flutter) keeps a password box; the VNLF Social server sends the password on (owner, 2026-12-12).
       passwordGrant: true,
+      backchannelLogout: 'https://vietnamlinuxfamily.net/api/v1/auth/vnlf/backchannel-logout',
       name: { vi: 'cộng đồng VNLF', en: 'the VNLF community' },
     },
   ]

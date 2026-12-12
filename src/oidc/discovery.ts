@@ -16,6 +16,8 @@ discovery.get('/.well-known/openid-configuration', (c) => {
     jwks_uri: `${iss}/jwks.json`,
     revocation_endpoint: `${iss}/revoke`,
     end_session_endpoint: `${iss}/logout`,
+    backchannel_logout_supported: true,
+    backchannel_logout_session_supported: false,
     scopes_supported: SCOPES,
     response_types_supported: ['code'],
     response_modes_supported: ['query'],
