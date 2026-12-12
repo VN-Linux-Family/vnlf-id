@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 import {
   EmailTaken,
+  clearEmailCheck,
   createUser,
   credentialsOf,
   findById,
@@ -36,29 +37,34 @@ describe('user store', () => {
     expect(creds.map((c) => c.kind)).toEqual(['pbkdf2'])
   })
 
-  it('markEmailVerified clears needs_email_check everywhere', async () => {
+  it('markEmailVerified confirms the email but leaves unproven sign-in ways unproven', async () => {
     const user = await makeUser()
     await env.DB.prepare('UPDATE credentials SET needs_email_check = 1 WHERE user_id = ?').bind(user.id).run()
     await linkIdentity(env.DB, { provider: 'discord', provider_user_id: 'd-1', user_id: user.id, email: user.email, needs_email_check: true })
     await markEmailVerified(env.DB, user.id)
     expect((await findById(env.DB, user.id))?.email_verified).toBe(true)
-    expect((await credentialsOf(env.DB, user.id)).every((c) => !c.needs_email_check)).toBe(true)
-    expect((await findIdentity(env.DB, 'discord', 'd-1'))?.needs_email_check).toBe(false)
+    expect((await credentialsOf(env.DB, user.id))[0].needs_email_check).toBe(true)
+    expect((await findIdentity(env.DB, 'discord', 'd-1'))?.needs_email_check).toBe(true)
+  })
+
+  it('clearEmailCheck clears only the way that was proven', async () => {
+    const user = await makeUser()
+    await env.DB.prepare('UPDATE credentials SET needs_email_check = 1 WHERE user_id = ?').bind(user.id).run()
+    await linkIdentity(env.DB, { provider: 'discord', provider_user_id: 'd-2', user_id: user.id, email: user.email, needs_email_check: true })
+    await clearEmailCheck(env.DB, user.id, 'identity:discord:d-2')
+    expect((await findIdentity(env.DB, 'discord', 'd-2'))?.needs_email_check).toBe(false)
+    expect((await credentialsOf(env.DB, user.id))[0].needs_email_check).toBe(true)
+    await clearEmailCheck(env.DB, user.id, 'credential:vnlf_id')
+    expect((await credentialsOf(env.DB, user.id))[0].needs_email_check).toBe(false)
   })
 
   it('setPassword leaves one pbkdf2 credential', async () => {
     const user = await makeUser()
-    await env.DB.prepare("INSERT INTO credentials (user_id, kind, hash) VALUES (?, 'argon2id_legacy', '$argon2id$v=19$x')").bind(user.id).run()
+    await env.DB.prepare("INSERT INTO credentials (user_id, source, kind, hash) VALUES (?, 'vnlf', 'argon2id_legacy', '$argon2id$v=19$x')").bind(user.id).run()
     await setPassword(env.DB, user.id, 'mat-khau-moi-1')
     const creds = await credentialsOf(env.DB, user.id)
-    expect(creds.map((c) => c.kind)).toEqual(['pbkdf2'])
+    expect(creds.map((c) => [c.source, c.kind])).toEqual([['vnlf_id', 'pbkdf2']])
     expect(creds[0].needs_email_check).toBe(false)
-  })
-
-  it('setPassword can keep the email check of a moved password', async () => {
-    const user = await makeUser()
-    await setPassword(env.DB, user.id, 'mat-khau-moi-1', { needsEmailCheck: true })
-    expect((await credentialsOf(env.DB, user.id))[0].needs_email_check).toBe(true)
   })
 
   it('legacyUser maps an old id to the account', async () => {

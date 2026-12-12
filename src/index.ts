@@ -1,7 +1,11 @@
 import { Hono } from 'hono'
 import type { Env } from './env'
 import { account } from './pages/account'
+import { confirmEmail } from './pages/confirmEmail'
 import { login } from './pages/login'
+import { register } from './pages/register'
+import { reset } from './pages/reset'
+import { verify } from './pages/verify'
 
 export const app = new Hono<{ Bindings: Env }>()
 
@@ -12,6 +16,10 @@ app.get('/healthz', async (c) => {
 
 app.route('/', login)
 app.route('/', account)
+app.route('/', register)
+app.route('/', verify)
+app.route('/', reset)
+app.route('/', confirmEmail)
 
 export default {
   fetch: app.fetch,

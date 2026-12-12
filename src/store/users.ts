@@ -10,6 +10,7 @@ export type User = {
 }
 
 export type Credential = {
+  source: 'apps' | 'vnlf' | 'vnlf_id'
   kind: 'pbkdf2' | 'argon2id_legacy'
   hash: string
   salt: string
@@ -73,7 +74,7 @@ export async function createUser(
     const salt = newSalt()
     statements.push(
       db
-        .prepare("INSERT INTO credentials (user_id, kind, hash, salt) VALUES (?, 'pbkdf2', ?, ?)")
+        .prepare("INSERT INTO credentials (user_id, source, kind, hash, salt) VALUES (?, 'vnlf_id', 'pbkdf2', ?, ?)")
         .bind(id, await hashPassword(input.password, salt), salt),
     )
   }
@@ -86,38 +87,45 @@ export async function createUser(
   return (await findById(db, id))!
 }
 
-export async function setPassword(
-  db: D1Database,
-  userId: string,
-  password: string,
-  options: { needsEmailCheck?: boolean } = {},
-): Promise<void> {
+// A new password set here (reset, or a future "change password") replaces every password the account had.
+export async function setPassword(db: D1Database, userId: string, password: string): Promise<void> {
   const salt = newSalt()
   const hash = await hashPassword(password, salt)
   await db.batch([
     db.prepare('DELETE FROM credentials WHERE user_id = ?').bind(userId),
     db
-      .prepare("INSERT INTO credentials (user_id, kind, hash, salt, needs_email_check) VALUES (?, 'pbkdf2', ?, ?, ?)")
-      .bind(userId, hash, salt, options.needsEmailCheck ? 1 : 0),
+      .prepare("INSERT INTO credentials (user_id, source, kind, hash, salt) VALUES (?, 'vnlf_id', 'pbkdf2', ?, ?)")
+      .bind(userId, hash, salt),
     db.prepare("UPDATE users SET updated_at = datetime('now') WHERE id = ?").bind(userId),
   ])
 }
 
 export async function credentialsOf(db: D1Database, userId: string): Promise<Credential[]> {
   const { results } = await db
-    .prepare('SELECT kind, hash, salt, needs_email_check FROM credentials WHERE user_id = ? ORDER BY kind DESC')
+    .prepare("SELECT source, kind, hash, salt, needs_email_check FROM credentials WHERE user_id = ? ORDER BY CASE source WHEN 'vnlf_id' THEN 0 WHEN 'apps' THEN 1 ELSE 2 END")
     .bind(userId)
     .all<Omit<Credential, 'needs_email_check'> & { needs_email_check: number }>()
   return results.map((r) => ({ ...r, needs_email_check: r.needs_email_check === 1 }))
 }
 
-// A confirmed address proves the person owns it, so the checks the merge put on this account go too.
+// The mailbox owner confirmed the address. This does not prove the sign-in ways the merge marked
+// needs_email_check: those came from VNLF Social, which never checked emails, so they may belong to
+// someone else. Each is cleared only by clearEmailCheck, after its own user confirms in the same browser.
 export async function markEmailVerified(db: D1Database, userId: string): Promise<void> {
-  await db.batch([
-    db.prepare("UPDATE users SET email_verified = 1, updated_at = datetime('now') WHERE id = ?").bind(userId),
-    db.prepare('UPDATE credentials SET needs_email_check = 0 WHERE user_id = ?').bind(userId),
-    db.prepare('UPDATE identities SET needs_email_check = 0 WHERE user_id = ?').bind(userId),
-  ])
+  await db.prepare("UPDATE users SET email_verified = 1, updated_at = datetime('now') WHERE id = ?").bind(userId).run()
+}
+
+// subject: 'credential:<source>' or 'identity:<provider>:<provider_user_id>'
+export async function clearEmailCheck(db: D1Database, userId: string, subject: string): Promise<void> {
+  const [what, a, ...rest] = subject.split(':')
+  if (what === 'credential') {
+    await db.prepare('UPDATE credentials SET needs_email_check = 0 WHERE user_id = ? AND source = ?').bind(userId, a).run()
+  } else if (what === 'identity') {
+    await db
+      .prepare('UPDATE identities SET needs_email_check = 0 WHERE user_id = ? AND provider = ? AND provider_user_id = ?')
+      .bind(userId, a, rest.join(':'))
+      .run()
+  }
 }
 
 export async function linkIdentity(

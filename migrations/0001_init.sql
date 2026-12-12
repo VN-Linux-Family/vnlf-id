@@ -11,14 +11,16 @@ CREATE TABLE users (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- One password per origin: the apps site, VNLF Social, or set here. A merged account can have two.
 CREATE TABLE credentials (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source TEXT NOT NULL CHECK (source IN ('apps', 'vnlf', 'vnlf_id')),
   kind TEXT NOT NULL CHECK (kind IN ('pbkdf2', 'argon2id_legacy')),
   hash TEXT NOT NULL,
   salt TEXT NOT NULL DEFAULT '',
   needs_email_check INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  PRIMARY KEY (user_id, kind)
+  PRIMARY KEY (user_id, source)
 );
 
 CREATE TABLE identities (
@@ -79,6 +81,11 @@ CREATE TABLE email_tokens (
   token_hash TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   purpose TEXT NOT NULL CHECK (purpose IN ('verify', 'reset', 'confirm')),
+  return_to TEXT,
+  -- confirm tokens: the sign-in way being proven ('credential:<source>' or 'identity:<provider>:<id>')
+  -- and the browser that signed in with it.
+  subject TEXT,
+  browser_hash TEXT,
   expires_at INTEGER NOT NULL,
   used INTEGER NOT NULL DEFAULT 0
 );

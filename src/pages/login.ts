@@ -5,6 +5,7 @@ import { checkCsrf, csrfToken } from '../lib/csrf'
 import { type Locale, pickLocale, t } from '../lib/i18n'
 import { bump, clientIp, isLimited } from '../lib/limits'
 import { startSession } from '../store/sessions'
+import { askEmailCheck } from './confirmEmail'
 import { type Credential, type User, credentialsOf, findByLogin, normalize } from '../store/users'
 import { hidden, html, notice, page } from './layout'
 
@@ -99,7 +100,9 @@ login.post('/login', async (c) => {
     await bump(c.env, ipKey, FAILURE_WINDOW)
     return loginForm(c, locale, { returnTo, identifier, error: t(locale, 'login.wrong'), status: 401 })
   }
-  if (result.credential.needs_email_check) return c.redirect('/confirm-email', 302)
+  if (result.credential.needs_email_check) {
+    return askEmailCheck(c, locale, result.user, `credential:${result.credential.source}`, returnTo)
+  }
   await startSession(c, result.user.id)
   return c.redirect(returnTo, 302)
 })

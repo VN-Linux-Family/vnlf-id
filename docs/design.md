@@ -41,8 +41,12 @@ Emails are trimmed and lowercased on both sides, the rule both sites already use
   `email_verified` = true only if a Google link has this email.
 - Both:
   - one account with the credentials and links of both;
-  - **a VNLF password or Discord link on a merged account works only after the email is confirmed in VNLF ID**
-    (`needs_email_check`), unless a Google link with this email proves the VNLF side.
+  - **a VNLF password or Discord link on a merged account is marked `needs_email_check`**, unless a Google link
+    with this email proves the VNLF side. The first sign-in with such a way sends a link to the account's email,
+    and only opening it **in the same browser** clears the mark, for that one way only. Confirming the email
+    another way (registration link, password reset) does not clear it: the mailbox owner and the person who
+    holds the VNLF password may be different people.
+  - The apps password and the VNLF password both keep working (one credential per origin).
   - Reason: VNLF Social never checked emails. Someone could have registered there with another person's address,
     then reach that person's apps-site account through the merge.
 - VNLF users waiting for deletion (`PENDING_DELETION`) are not imported.
