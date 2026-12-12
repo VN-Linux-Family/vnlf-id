@@ -12,6 +12,8 @@ export type Client = {
   // The service whose old user id this client gets as legacy_id (design §2.1: each service finds
   // its own row). App Center talks to the apps API, so it gets the apps id.
   legacySource?: 'apps' | 'vnlf'
+  // What the sign-in page calls the app ("Đăng nhập để tiếp tục vào …").
+  name: { vi: string; en: string }
 }
 
 // Design §3.2. Clients live in code: adding one is a reviewed change, not a database row.
@@ -24,8 +26,17 @@ export function clients(env: Pick<Env, 'DEV_CLIENTS'>): Client[] {
       loopback: false,
       postLogout: ['https://apps.vietnamlinuxfamily.net/'],
       legacySource: 'apps',
+      name: { vi: 'trang ứng dụng VNLF', en: 'the VNLF apps site' },
     },
-    { id: 'caramos-app-center', kind: 'public', redirects: [], loopback: true, postLogout: [], legacySource: 'apps' },
+    {
+      id: 'caramos-app-center',
+      kind: 'public',
+      redirects: [],
+      loopback: true,
+      postLogout: [],
+      legacySource: 'apps',
+      name: { vi: 'App Center trên CaramOS', en: 'the App Center on CaramOS' },
+    },
     {
       id: 'vnlf-social',
       kind: 'confidential',
@@ -33,6 +44,7 @@ export function clients(env: Pick<Env, 'DEV_CLIENTS'>): Client[] {
       loopback: false,
       postLogout: ['https://vietnamlinuxfamily.net/'],
       legacySource: 'vnlf',
+      name: { vi: 'cộng đồng VNLF', en: 'the VNLF community' },
     },
   ]
   if (env.DEV_CLIENTS === '1') {
@@ -43,11 +55,19 @@ export function clients(env: Pick<Env, 'DEV_CLIENTS'>): Client[] {
       loopback: true,
       localhost: true,
       loopbackPaths: ['/api/auth/vnlf/callback'],
+      name: { vi: 'bản thử trên máy', en: 'a local test' },
       postLogout: ['http://127.0.0.1:8788/'],
       legacySource: 'apps',
     })
   }
   return list
+}
+
+// The app a sign-in will continue to, when return_to is an /authorize request of a known client.
+export function appNameFor(env: Pick<Env, 'DEV_CLIENTS'>, returnTo: string, locale: 'vi' | 'en'): string | null {
+  if (!returnTo.startsWith('/authorize?')) return null
+  const id = new URLSearchParams(returnTo.slice('/authorize?'.length)).get('client_id') ?? undefined
+  return findClient(env, id)?.name[locale] ?? null
 }
 
 export function findClient(env: Pick<Env, 'DEV_CLIENTS'>, id: string | undefined): Client | null {
