@@ -12,6 +12,5 @@ export type Env = {
   DISCORD_CLIENT_ID?: string
   DISCORD_CLIENT_SECRET?: string
   CLIENT_SECRETS: string
-  LEGACY_VERIFY_SECRET?: string
   IP_HASH_SALT: string
 }

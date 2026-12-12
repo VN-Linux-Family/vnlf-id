@@ -24,7 +24,6 @@ export default defineConfig(async () => {
             CLIENT_SECRETS: JSON.stringify({ 'apps-site': 'apps-secret', 'vnlf-social': 'vnlf-secret' }),
             IP_HASH_SALT: 'test-salt',
             DEV_CLIENTS: '1',
-            LEGACY_VERIFY_SECRET: 'legacy-secret',
             RESEND_API_KEY: 'test-resend-key',
             GOOGLE_CLIENT_ID: 'g-client',
             GOOGLE_CLIENT_SECRET: 'g-secret',
