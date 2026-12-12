@@ -73,6 +73,8 @@ const STRINGS = {
   'account.link': ['Nối {provider}', 'Link {provider}'],
   'account.unlink': ['Bỏ nối', 'Unlink'],
   'account.last_way': ['Đây là cách đăng nhập duy nhất còn lại, nên chưa bỏ nối được. Đặt mật khẩu trước (Quên mật khẩu).', 'This is your only way to sign in, so it cannot be unlinked. Set a password first (Forgot your password).'],
+  'authorize.bad': ['Liên kết đăng nhập này không đúng', 'This sign-in link is not right'],
+  'authorize.bad_lead': ['Ứng dụng đã mở trang này với thông tin không hợp lệ. Quay lại ứng dụng và thử lại; nếu vẫn lỗi, báo cho VNLF.', 'The app opened this page with details that are not valid. Go back to the app and try again; if it keeps failing, tell VNLF.'],
 } as const satisfies Record<string, readonly [string, string]>
 
 export type Key = keyof typeof STRINGS

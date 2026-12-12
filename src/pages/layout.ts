@@ -1,17 +1,13 @@
 import type { Context } from 'hono'
 import { html, raw } from 'hono/html'
 import type { HtmlEscapedString } from 'hono/utils/html'
+import { formActionSources } from '../clients'
 import { type Locale, t } from '../lib/i18n'
 
 // Browsers apply form-action to the redirects that follow a form post (sign in, then /authorize, then the
 // client's redirect URI), so the clients' origins and the loopback must be allowed here.
-let formActions: string[] = ["'self'"]
-
-export function setFormActions(sources: string[]) {
-  formActions = ["'self'", ...sources]
-}
-
 export function securityHeaders(c: Context) {
+  const formActions = ["'self'", ...formActionSources(c.env ?? {})]
   c.header(
     'Content-Security-Policy',
     `default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action ${formActions.join(' ')}`,

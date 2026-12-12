@@ -20,12 +20,13 @@ export async function signJwt(
   env: Pick<Env, 'SIGNING_KEYS' | 'ISSUER'>,
   claims: Record<string, unknown>,
   ttlSeconds: number,
+  typ = 'JWT',
 ): Promise<string> {
   const [current] = privateKeys(env)
   const key = await importJWK({ ...current, alg: 'ES256' }, 'ES256')
   const now = Math.floor(Date.now() / 1000)
   return new SignJWT(claims as JWTPayload)
-    .setProtectedHeader({ alg: 'ES256', kid: current.kid, typ: 'JWT' })
+    .setProtectedHeader({ alg: 'ES256', kid: current.kid, typ })
     .setIssuer(env.ISSUER)
     .setIssuedAt(now)
     .setExpirationTime(now + ttlSeconds)
@@ -36,10 +37,11 @@ export async function verifyJwt(
   env: Pick<Env, 'SIGNING_KEYS' | 'ISSUER'>,
   token: string,
   audience: string | string[],
+  typ?: string,
 ): Promise<JWTPayload | null> {
   try {
     const jwks = createLocalJWKSet(await publicJwks(env))
-    const { payload } = await jwtVerify(token, jwks, { issuer: env.ISSUER, audience, algorithms: ['ES256'] })
+    const { payload } = await jwtVerify(token, jwks, { issuer: env.ISSUER, audience, algorithms: ['ES256'], ...(typ ? { typ } : {}) })
     return payload
   } catch {
     return null
