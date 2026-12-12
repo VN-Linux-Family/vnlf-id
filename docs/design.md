@@ -71,7 +71,11 @@ Emails are trimmed and lowercased on both sides, the rule both sites already use
 argon2id with 64 MiB per check does not fit the Workers free plan (10 ms CPU, 128 MB). So:
 
 - The first sign-in with a legacy password asks VNLF Social to check it:
-  `POST https://vietnamlinuxfamily.net/api/internal/vnlf-id/verify-password`, with a shared secret.
+  `POST https://vietnamlinuxfamily.net/api/internal/vnlf-id/verify-password`, body `{ legacy_id, password }`,
+  `Authorization: Bearer <token>`. The token is an ES256 JWT signed with the OIDC key: `typ`
+  `vnlf-verify+jwt`, `aud` the endpoint URL, `sub` the VNLF user id, a `jti`, 60 s. VNLF Social checks it
+  against `https://id.vietnamlinuxfamily.net/jwks.json` (and the `jti` once), so no secret is shared.
+  The answer is `{ "ok": true | false }`.
 - If VNLF Social says yes, VNLF ID stores a PBKDF2 credential and deletes the legacy hash.
 - If VNLF Social cannot be reached, the page says the old password must be reset, and offers the reset email,
   Google and Discord.
@@ -175,7 +179,7 @@ Pages:
   - R2 bucket `vnlf-id-backups` (private).
 - **Secrets:** `SIGNING_KEYS` (JSON list of private JWKs, newest first), `RESEND_API_KEY`, `GOOGLE_CLIENT_ID`,
   `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `CLIENT_SECRETS` (JSON: client id to secret),
-  `LEGACY_VERIFY_SECRET`, `IP_HASH_SALT`.
+  `IP_HASH_SALT`.
 - **Email:** Resend, from `VNLF <noreply@vietnamlinuxfamily.net>`, as the apps site.
 - **Backups:**
   - D1 Time Travel covers the last days.

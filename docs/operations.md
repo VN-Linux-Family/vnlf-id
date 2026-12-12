@@ -13,7 +13,9 @@
 ## Secrets (names only; values never in the repo or logs)
 
 `SIGNING_KEYS`, `CLIENT_SECRETS`, `IP_HASH_SALT`, `RESEND_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `LEGACY_VERIFY_SECRET`. Set with `npx wrangler secret put NAME`.
+`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`. Set with `npx wrangler secret put NAME`.
+Old VNLF passwords are checked by VNLF Social with a token signed by `SIGNING_KEYS` (design §2.2): after a key
+rotation, VNLF Social picks the new key up from `/jwks.json` by its `kid`.
 Google and Discord buttons stay hidden while their secrets are unset.
 
 Redirect URIs to register:

@@ -1,16 +1,20 @@
 import type { Env } from './env'
 import { hashPassword, newSalt } from './lib/crypto'
+import { signJwt } from './lib/keys'
 
 export type LegacyAnswer = 'ok' | 'wrong' | 'unreachable'
 
 // argon2id with 64 MiB per check does not fit the Workers free plan, so VNLF Social checks its own
-// hashes (design §2.2). Anything but a clear yes or no is "unreachable".
+// hashes (design §2.2). It trusts the ask by a token signed with this service's OIDC key, for this one
+// VNLF user and 60 s, with its own type; it checks it against /jwks.json, so no secret is shared.
+// Anything but a clear yes or no is "unreachable".
 export async function checkLegacyPassword(env: Env, legacyId: string, password: string): Promise<LegacyAnswer> {
-  if (!env.LEGACY_VERIFY_SECRET) return 'unreachable'
+  const url = `${env.VNLF_SOCIAL_URL}/api/internal/vnlf-id/verify-password`
   try {
-    const res = await fetch(`${env.VNLF_SOCIAL_URL}/api/internal/vnlf-id/verify-password`, {
+    const token = await signJwt(env, { sub: legacyId, aud: url, jti: crypto.randomUUID() }, 60, 'vnlf-verify+jwt')
+    const res = await fetch(url, {
       method: 'POST',
-      headers: { authorization: `Bearer ${env.LEGACY_VERIFY_SECRET}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify({ legacy_id: legacyId, password }),
       signal: AbortSignal.timeout(5000),
     })

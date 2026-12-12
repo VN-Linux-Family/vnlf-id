@@ -1,5 +1,7 @@
 import { env } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
+import { decodeProtectedHeader } from 'jose'
+import { verifyJwt } from '../src/lib/keys'
 import { credentialsOf } from '../src/store/users'
 import { Browser, makeUser } from './helpers'
 import { outbound } from './outbound'
@@ -18,10 +20,25 @@ async function vnlfUser(opts: { needsCheck?: boolean } = {}) {
   return { ...user, legacyId }
 }
 
+// VNLF Social trusts a request that VNLF ID signed with its OIDC key for this one VNLF user, for 60 s,
+// with its own type, so no id or access token passes, and no secret is shared (docs/design.md §2.2).
+async function signedFor(req: Request, legacyId: string) {
+  const auth = req.headers.get('authorization') ?? ''
+  expect(auth.startsWith('Bearer ')).toBe(true)
+  const token = auth.slice('Bearer '.length)
+  expect(decodeProtectedHeader(token)).toMatchObject({ alg: 'ES256', typ: 'vnlf-verify+jwt' })
+  const claims = await verifyJwt(env, token, VERIFY, 'vnlf-verify+jwt')
+  expect(claims).not.toBeNull()
+  expect(claims!.sub).toBe(legacyId)
+  expect(claims!.exp! - claims!.iat!).toBe(60)
+  expect(typeof claims!.jti).toBe('string')
+  return claims!
+}
+
 function vnlfAnswers(legacyId: string, password: string) {
   outbound.answer(VERIFY, async (req) => {
     expect(req.method).toBe('POST')
-    expect(req.headers.get('authorization')).toBe('Bearer legacy-secret')
+    await signedFor(req, legacyId)
     const body = (await req.json()) as { legacy_id: string; password: string }
     return Response.json({ ok: body.legacy_id === legacyId && body.password === password })
   })
@@ -39,6 +56,18 @@ describe('VNLF Social passwords', () => {
     outbound.requests.length = 0
     expect((await new Browser().post('/login', { identifier: user.email, password: 'mat-khau-vnlf' })).status).toBe(302)
     expect(outbound.requests.filter((r) => r.url === VERIFY)).toHaveLength(0)
+  })
+
+  it('each ask has its own token', async () => {
+    const user = await vnlfUser()
+    const jtis: unknown[] = []
+    outbound.answer(VERIFY, async (req) => {
+      jtis.push((await signedFor(req, user.legacyId)).jti)
+      return Response.json({ ok: false })
+    })
+    for (let i = 0; i < 2; i++) await new Browser().post('/login', { identifier: user.email, password: `sai-${i}` })
+    expect(jtis).toHaveLength(2)
+    expect(jtis[0]).not.toBe(jtis[1])
   })
 
   it('a wrong VNLF password is a wrong password', async () => {
