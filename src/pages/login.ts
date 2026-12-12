@@ -66,6 +66,24 @@ export async function checkPassword(env: Env, identifier: string, password: stri
   return { ok: false, reason: 'wrong' }
 }
 
+// The two counters every password try bumps, on the web form and in the App Center alike: one for the
+// account, one for the address it comes from.
+export async function failureKeys(c: C, identifier: string): Promise<[string, string]> {
+  return [`fail:acct:${await sha256Hex(normalize(identifier))}`, `fail:ip:${await ipHash(clientIp(c.req), c.env.IP_HASH_SALT)}`]
+}
+
+// Counted before the check, so parallel guesses are cut off at the limit (and never reach VNLF Social's
+// argon2id); a right password takes its count back with forgiveTries.
+export async function countTry(c: C, keys: [string, string]): Promise<boolean> {
+  const tries = Math.max(await bump(c.env, keys[0], FAILURE_WINDOW), await bump(c.env, keys[1], FAILURE_WINDOW))
+  return tries <= MAX_FAILURES
+}
+
+export async function forgiveTries(c: C, keys: [string, string]) {
+  await undo(c.env, keys[0])
+  await undo(c.env, keys[1])
+}
+
 function alternatives(c: C, locale: Locale, rt: string) {
   const ready = providers(c.env).filter((p) => p.configured)
   if (!ready.length) return ''
@@ -118,12 +136,8 @@ login.post('/login', async (c) => {
   const identifier = field(form, 'identifier', 320)
   if (!checkCsrf(c, form.csrf)) return loginForm(c, locale, { returnTo, identifier, error: t(locale, 'csrf'), status: 403 })
 
-  const accountKey = `fail:acct:${await sha256Hex(normalize(identifier))}`
-  const ipKey = `fail:ip:${await ipHash(clientIp(c.req), c.env.IP_HASH_SALT)}`
-  // Counted before the check, so parallel guesses are cut off at the limit (and never reach VNLF Social's
-  // argon2id); a right password takes its count back.
-  const tries = Math.max(await bump(c.env, accountKey, FAILURE_WINDOW), await bump(c.env, ipKey, FAILURE_WINDOW))
-  if (tries > MAX_FAILURES) {
+  const keys = await failureKeys(c, identifier)
+  if (!(await countTry(c, keys))) {
     return loginForm(c, locale, { returnTo, identifier, error: t(locale, 'login.limited'), status: 429 })
   }
 
@@ -134,8 +148,7 @@ login.post('/login', async (c) => {
     }
     return loginForm(c, locale, { returnTo, identifier, error: t(locale, 'login.wrong'), status: 401 })
   }
-  await undo(c.env, accountKey)
-  await undo(c.env, ipKey)
+  await forgiveTries(c, keys)
   if (result.credential.needs_email_check) {
     return askEmailCheck(c, locale, result.user, `credential:${result.credential.source}`, returnTo)
   }

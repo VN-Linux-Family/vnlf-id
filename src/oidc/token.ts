@@ -5,13 +5,14 @@ import { base64url, safeEqual } from '../lib/crypto'
 import { useCode } from '../store/codes'
 import { findById } from '../store/users'
 import { issueRefresh, rotateRefresh } from '../store/refresh'
-import { hasScope, issueTokens } from './tokens'
+import { checkPassword, countTry, failureKeys, forgiveTries } from '../pages/login'
+import { SCOPES, hasScope, issueTokens } from './tokens'
 
 type C = Context<{ Bindings: Env }>
 
 export const token = new Hono<{ Bindings: Env }>()
 
-export function oauthError(c: C, error: string, status: 400 | 401 = 400, description?: string) {
+export function oauthError(c: C, error: string, status: 400 | 401 | 429 | 503 = 400, description?: string) {
   c.header('Cache-Control', 'no-store')
   c.header('Pragma', 'no-cache')
   if (status === 401) c.header('WWW-Authenticate', 'Basic realm="vnlf-id"')
@@ -72,6 +73,30 @@ export const grants: Record<string, GrantHandler> = {
     c.header('Cache-Control', 'no-store')
     c.header('Pragma', 'no-cache')
     return c.json({ ...tokens, refresh_token: rotated.token })
+  },
+
+  // The App Center's own sign-in window (RFC 6749 §4.3), under the web form's limits. What it cannot settle
+  // here (an email to confirm first) it sends to the browser with interaction_required.
+  async password(c, client, form) {
+    if (!client.passwordGrant) return oauthError(c, 'unauthorized_client')
+    const asked = (form.scope ?? '').split(' ').filter(Boolean)
+    if (!asked.includes('openid')) return oauthError(c, 'invalid_scope', 400, 'openid is required')
+    const scope = SCOPES.filter((s) => asked.includes(s)).join(' ')
+    const identifier = (form.username ?? '').slice(0, 320)
+    const keys = await failureKeys(c, identifier)
+    if (!(await countTry(c, keys))) return oauthError(c, 'too_many_attempts', 429)
+    const result = await checkPassword(c.env, identifier, (form.password ?? '').slice(0, 1024))
+    if (!result.ok) return result.reason === 'unreachable' ? oauthError(c, 'temporarily_unavailable', 503) : oauthError(c, 'invalid_grant')
+    await forgiveTries(c, keys)
+    if (result.credential.needs_email_check) return oauthError(c, 'interaction_required', 400, 'confirm the email in the browser first')
+    const authTime = Math.floor(Date.now() / 1000)
+    const tokens = await issueTokens(c.env, { user: result.user, clientId: client.id, scope, authTime })
+    const refresh_token = hasScope(scope, 'offline_access')
+      ? await issueRefresh(c.env.DB, { client_id: client.id, user_id: result.user.id, scope, auth_time: authTime })
+      : undefined
+    c.header('Cache-Control', 'no-store')
+    c.header('Pragma', 'no-cache')
+    return c.json({ ...tokens, ...(refresh_token ? { refresh_token } : {}) })
   },
 }
 

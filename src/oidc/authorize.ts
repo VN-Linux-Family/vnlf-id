@@ -5,6 +5,7 @@ import { pickLocale, t } from '../lib/i18n'
 import { html, page } from '../pages/layout'
 import { issueCode } from '../store/codes'
 import { currentUser } from '../store/sessions'
+import { providers } from '../upstream/oauth'
 import { SCOPES } from './tokens'
 
 export const authorize = new Hono<{ Bindings: Env }>()
@@ -47,6 +48,10 @@ authorize.get('/authorize', async (c) => {
     if (prompts.includes('none')) return back({ error: 'login_required' })
     const again = new URL(c.req.url)
     again.searchParams.delete('prompt')
+    again.searchParams.delete('provider')
+    // provider=google|discord: the App Center's own buttons go straight to that provider.
+    const provider = providers(c.env).find((p) => p.configured && p.key === q.provider)
+    if (provider) return c.redirect(`/login/${provider.key}?${new URLSearchParams({ return_to: again.pathname + again.search, lang: locale })}`, 302)
     const login = new URLSearchParams({ return_to: again.pathname + again.search })
     if (q.ui_locales) login.set('ui_locales', q.ui_locales)
     return c.redirect(`/login?${login}`, 302)

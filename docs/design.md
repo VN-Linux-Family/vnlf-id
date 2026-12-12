@@ -93,8 +93,8 @@ argon2id with 64 MiB per check does not fit the Workers free plan (10 ms CPU, 12
 |---|---|
 | `GET /.well-known/openid-configuration` | discovery |
 | `GET /jwks.json` | ES256 public keys: the current key and, during a rotation, the previous one |
-| `GET /authorize` | `response_type=code` only. PKCE `S256` required for every client. `state` passed back, `nonce` into the id token, `prompt=login` honoured, `ui_locales` vi/en. Signed out: the sign-in page first. First-party clients: no consent page. |
-| `POST /token` | `authorization_code` and `refresh_token` grants. Confidential clients use `client_secret_basic` or `client_secret_post`; the public client uses PKCE only. |
+| `GET /authorize` | `response_type=code` only. PKCE `S256` required for every client. `state` passed back, `nonce` into the id token, `prompt=login` honoured, `ui_locales` vi/en. Signed out: the sign-in page first, or straight to Google or Discord with `provider=google|discord` (the App Center's buttons). First-party clients: no consent page. |
+| `POST /token` | `authorization_code` and `refresh_token` grants. Confidential clients use `client_secret_basic` or `client_secret_post`; the public client uses PKCE only. The `password` grant (RFC 6749 §4.3) only for the App Center (`passwordGrant`): `username` (email or username), `password`, `scope` with `openid`. Same checks and the same two counters as the web form (10 tries in 15 minutes, a right password takes its own try back). Answers: `invalid_grant` (wrong or unknown), `too_many_attempts` 429, `temporarily_unavailable` 503 (VNLF Social cannot check an old password), `interaction_required` (an email to confirm first: the App Center opens the browser flow). |
 | `GET /userinfo` | Bearer access token |
 | `POST /revoke` | refresh tokens (RFC 7009) |
 | `GET /logout` | ends the VNLF ID session; `post_logout_redirect_uri` must be registered for the client |
@@ -196,8 +196,10 @@ Pages:
     issues its JWT as today.
   - The API also accepts VNLF ID access tokens for `caramos-app-center`.
   - Its own registration closes.
-- **C. App Center:** sign-in opens the browser (loopback + PKCE). It keeps the refresh token (0600) and calls the
-  apps API with VNLF ID access tokens. The email/password dialog goes. Then the App Center release.
+- **C. App Center:** the owner chose (2026-12-12) a password box in the App Center's own window, sent with the
+  `password` grant, plus Google and Discord buttons that open the browser (loopback + PKCE, `provider=`). An
+  account with an email to confirm first also goes through the browser. It keeps the refresh token (0600) and
+  calls the apps API with VNLF ID access tokens. Then the App Center release.
 - **D. VNLF Social:**
   - it gets the verify-password endpoint and becomes a confidential client mapping `sub` through `legacy_ids`;
   - its own password, Google and Discord sign-in move to VNLF ID;
