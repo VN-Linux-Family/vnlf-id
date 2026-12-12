@@ -15,6 +15,7 @@ const STRINGS = {
   'login.register': ['Tạo tài khoản mới', 'Create an account'],
   'login.wrong': ['Email, tên người dùng hoặc mật khẩu chưa đúng. Kiểm tra lại rồi thử lần nữa.', 'The email, username or password is not right. Check them and try again.'],
   'login.limited': ['Bạn đã thử sai nhiều lần. Đợi 15 phút rồi thử lại, hoặc đặt lại mật khẩu.', 'Too many wrong tries. Wait 15 minutes and try again, or reset your password.'],
+  'login.legacy_down': ['Mật khẩu VNLF cũ của bạn cần được VNLF kiểm tra một lần, nhưng lúc này chưa kết nối được VNLF. Đặt lại mật khẩu qua email (bấm Quên mật khẩu), hoặc đăng nhập bằng Google hay Discord.', 'Your old VNLF password must be checked by VNLF once, but VNLF cannot be reached right now. Reset your password by email (Forgot your password), or sign in with Google or Discord.'],
   'csrf': ['Trang này đã mở quá lâu. Tải lại trang rồi thử lại.', 'This page was open too long. Reload it and try again.'],
   'account.title': ['Tài khoản của bạn', 'Your account'],
   'account.name': ['Tên hiển thị', 'Display name'],

@@ -2,6 +2,7 @@ import { type Context, Hono } from 'hono'
 import type { Env } from '../env'
 import { hashPassword, ipHash, sha256Hex, verifyPbkdf2 } from '../lib/crypto'
 import { checkCsrf, csrfToken } from '../lib/csrf'
+import { checkLegacyPassword, moveLegacyPassword, vnlfLegacyId } from '../legacy'
 import { type Locale, pickLocale, t } from '../lib/i18n'
 import { bump, clientIp, isLimited } from '../lib/limits'
 import { startSession } from '../store/sessions'
@@ -35,7 +36,7 @@ export function field(form: Record<string, unknown>, name: string, max = 1024): 
 
 export type PasswordCheck =
   | { ok: true; user: User; credential: Credential }
-  | { ok: false; reason: 'wrong' }
+  | { ok: false; reason: 'wrong' | 'unreachable' }
 
 // Checks a password against every credential the account has. Unknown accounts cost the same time.
 export async function checkPassword(env: Env, identifier: string, password: string): Promise<PasswordCheck> {
@@ -44,10 +45,21 @@ export async function checkPassword(env: Env, identifier: string, password: stri
     await hashPassword(password, DUMMY_SALT)
     return { ok: false, reason: 'wrong' }
   }
-  for (const credential of await credentialsOf(env.DB, user.id)) {
+  const credentials = await credentialsOf(env.DB, user.id)
+  for (const credential of credentials) {
     if (credential.kind === 'pbkdf2' && (await verifyPbkdf2(password, credential.hash, credential.salt))) {
       return { ok: true, user, credential }
     }
+  }
+  const legacy = credentials.find((c) => c.kind === 'argon2id_legacy')
+  const legacyId = legacy ? await vnlfLegacyId(env.DB, user.id) : null
+  if (legacy && legacyId) {
+    const answer = await checkLegacyPassword(env, legacyId, password)
+    if (answer === 'ok') {
+      await moveLegacyPassword(env.DB, user.id, password)
+      return { ok: true, user, credential: { ...legacy, kind: 'pbkdf2' } }
+    }
+    if (answer === 'unreachable') return { ok: false, reason: 'unreachable' }
   }
   return { ok: false, reason: 'wrong' }
 }
@@ -98,6 +110,9 @@ login.post('/login', async (c) => {
   if (!result.ok) {
     await bump(c.env, accountKey, FAILURE_WINDOW)
     await bump(c.env, ipKey, FAILURE_WINDOW)
+    if (result.reason === 'unreachable') {
+      return loginForm(c, locale, { returnTo, identifier, error: t(locale, 'login.legacy_down'), status: 503 })
+    }
     return loginForm(c, locale, { returnTo, identifier, error: t(locale, 'login.wrong'), status: 401 })
   }
   if (result.credential.needs_email_check) {
