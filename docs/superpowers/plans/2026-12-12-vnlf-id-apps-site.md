@@ -230,14 +230,30 @@
 
 ### Task 7: Go live (owner OK and the Resend key first)
 
-- [ ] **Step 1:** Export the live apps users to a 600 file (`tools/import/README.md` step 1).
-  - Export what VNLF ID already holds (step 3).
-  - Run `run.mjs` (counts only), then apply `import.sql` to `vnlf-id-db --remote`.
-  - Delete the export files.
-- [ ] **Step 2:** Apply migrations 0005–0009 to `vnlf-db --remote`.
+Order matters: between the export and the apps deploy, people can still register or change a password on the
+apps site. Keep that window short and import again right after the deploy.
+
+- [ ] **Step 1: VNLF ID side.**
+  - Delete the live smoke account (the owner's address, made 12/12 with a generated password). Then the
+    owner's apps row imports as a fresh account with the owner's apps password, not into an unconfirmed one.
+  - Confirm `RESEND_API_KEY` works: one registration mail arrives.
+- [ ] **Step 2: First import.**
+  - Export the live apps users to a 600 file (`tools/import/README.md` step 1), and what VNLF ID holds (step 3).
+  - Run `run.mjs` (counts only), apply `import.sql` to `vnlf-id-db --remote`, delete the files.
+- [ ] **Step 3: Apps database.**
+  - List the live `users` columns and tables first.
+  - Apply only the migrations not yet there (0006 and 0008 are `ALTER`s that fail on a second run), ending with 0009.
+  - Never `npm run db:migrate`: it runs `schema.sql` on the live database.
+- [ ] **Step 4: Apps deploy.**
+  - Read the live worker's variables. `wrangler.json` now has a `vars` block; keep `R2_PUBLIC_URL` (move it
+    into `vars` if it is a plain variable).
   - Set the secret `VNLF_CLIENT_SECRET` through `--secrets-file`, from `~/.config/vnlf-id/secrets.json`.
-  - Deploy the backend, then the frontend.
-- [ ] **Step 3:** Live check:
-  - sign in on the website with the owner's account;
-  - `/api/auth/login` answers 410;
-  - an old HS256 token still works.
+  - Merge #17, deploy the backend, then the frontend.
+- [ ] **Step 5: Second import, right away.** Same as step 2. It adds people who registered between the export and
+  the deploy (inserts skip what is there). A password changed in that window is lost: they reset it at VNLF ID.
+- [ ] **Step 6: Live check.**
+  - Sign in on the website with a test account.
+  - `/api/auth/login` answers 410.
+  - An old site token still works.
+  - An App Center token works on `/api/auth/me`.
+  - The apps worker can reach `id.vietnamlinuxfamily.net` (same zone; if not, add a service binding).
