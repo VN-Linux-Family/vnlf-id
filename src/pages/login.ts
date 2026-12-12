@@ -69,8 +69,9 @@ export async function checkPassword(env: Env, identifier: string, password: stri
 function alternatives(c: C, locale: Locale, rt: string) {
   const ready = providers(c.env).filter((p) => p.configured)
   if (!ready.length) return ''
-  return html`<div class="alt">${ready.map(
-    (p) => html`<a class="button plain" href="/login/${p.key}?return_to=${rt}&amp;lang=${locale}">${t(locale, 'up.with', { provider: p.label })}</a>`,
+  return html`<p class="or"><span>${t(locale, 'login.or')}</span></p><div class="alt">${ready.map(
+    (p) =>
+      html`<a class="button plain provider" href="/login/${p.key}?return_to=${rt}&amp;lang=${locale}"><img src="/icons/${p.key}.svg" alt="" width="20" height="20">${t(locale, 'up.with', { provider: p.label })}</a>`,
   )}</div>`
 }
 

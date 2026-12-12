@@ -30,24 +30,42 @@ function switchHref(c: Context, locale: Locale) {
 
 type Body = HtmlEscapedString | Promise<HtmlEscapedString>
 
-export function page(c: Context, opts: { locale: Locale; title: string; body: Body; status?: number }) {
+// Two shells. 'split' (the sign-in flow): the VNLF side with the places the account opens, and the form.
+// 'settings' (the account page): a top bar and a settings column, as the CaramOS apps lay theirs out.
+export function page(c: Context, opts: { locale: Locale; title: string; body: Body; status?: number; shell?: 'split' | 'settings' }) {
   securityHeaders(c)
+  const l = opts.locale
+  const other = html`<a class="lang" href="${switchHref(c, l)}" lang="${l === 'vi' ? 'en' : 'vi'}">${t(l, 'switch')}</a>`
+  const brand = html`<a class="brand" href="/account"><img src="/logo.png" alt="" width="40" height="40"><span>${t(l, 'brand')}</span></a>`
+  const place = (icon: string, name: string, where: string) =>
+    html`<li><img src="${icon}" alt="" width="36" height="36"><span><b>${name}</b><small>${where}</small></span></li>`
+  const shell =
+    opts.shell === 'settings'
+      ? html`<header class="topbar">${brand}${other}</header>
+<main class="settings">${opts.body}</main>
+<footer class="foot">${t(l, 'footer')}</footer>`
+      : html`<div class="split">
+<aside class="intro">${brand}
+<p class="intro-lead">${t(l, 'intro.lead')}</p>
+<ul class="places">${place('/logo.png', t(l, 'place.vnlf'), 'vietnamlinuxfamily.net')}${place('/logo.png', t(l, 'place.apps'), 'apps.vietnamlinuxfamily.net')}${place('/icons/app-center.svg', 'App Center', t(l, 'place.appcenter_where'))}</ul>
+</aside>
+<main class="panel"><div class="panel-top">${other}</div><div class="panel-body">${opts.body}</div></main>
+</div>
+<footer class="foot narrow-only">${t(l, 'footer')}</footer>`
   return c.html(
     html`<!doctype html>
-<html lang="${opts.locale}">
+<html lang="${l}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${opts.title} · ${t(opts.locale, 'brand')}</title>
+<meta name="theme-color" content="#1d6b43">
+<title>${opts.title} · ${t(l, 'brand')}</title>
 <link rel="icon" href="/favicon.png">
+<link rel="preload" href="/fonts/be-vietnam-pro-vietnamese-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
 </head>
-<body>
-<main>
-<a class="brand" href="/account"><img src="/logo.png" alt="" width="40" height="40">${t(opts.locale, 'brand')}</a>
-<div class="card">${opts.body}</div>
-<footer>${t(opts.locale, 'footer')} · <a href="${switchHref(c, opts.locale)}" lang="${opts.locale === 'vi' ? 'en' : 'vi'}">${t(opts.locale, 'switch')}</a></footer>
-</main>
+<body class="${opts.shell === 'settings' ? 'is-settings' : 'is-split'}">
+${shell}
 </body>
 </html>`,
     (opts.status ?? 200) as 200,
